@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next/types";
 import type React from "react";
-import { Nunito, Silkscreen } from "next/font/google";
+import { Gloria_Hallelujah, Nunito, Silkscreen, VT323 } from "next/font/google";
 import "./globals.css";
 
 const nunito = Nunito({
@@ -14,6 +14,20 @@ const silkscreen = Silkscreen({
   subsets: ["latin"],
   weight: ["400", "700"],
   variable: "--font-silkscreen",
+  display: "swap",
+});
+
+const gloria = Gloria_Hallelujah({
+  subsets: ["latin"],
+  weight: "400",
+  variable: "--font-hand",
+  display: "swap",
+});
+
+const vt323 = VT323({
+  subsets: ["latin"],
+  weight: "400",
+  variable: "--font-crt",
   display: "swap",
 });
 
@@ -42,7 +56,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="pt-BR" className={`${nunito.variable} ${silkscreen.variable}`} suppressHydrationWarning>
+    <html lang="pt-BR" className={`${nunito.variable} ${silkscreen.variable} ${gloria.variable} ${vt323.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: bootScript }} />
         <noscript>

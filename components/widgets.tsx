@@ -2,9 +2,8 @@
 
 import * as Tabs from "@radix-ui/react-tabs";
 import { Music2, Volume2, VolumeX, X, Zap } from "lucide-react";
-import { type FormEvent, type ReactNode, useEffect, useState } from "react";
-import { playlist, setSound, sfx, useAudio } from "@/lib/audio";
-import { socialLinks } from "@/lib/portfolio";
+import { type ReactNode, useEffect, useState } from "react";
+import { audioState, play, playlist, setSound, sfx, useAudio } from "@/lib/audio";
 
 export function SoundToggle() {
   const { sound } = useAudio();
@@ -104,88 +103,81 @@ export function ProfileTabs({ tabs }: { tabs: { id: string; label: string; conte
   );
 }
 
-export function ScrapForm() {
-  const [name, setName] = useState("");
-  const [message, setMessage] = useState("");
-  const [sent, setSent] = useState(false);
+const KONAMI = ["ArrowUp", "ArrowUp", "ArrowDown", "ArrowDown", "ArrowLeft", "ArrowRight", "ArrowLeft", "ArrowRight", "b", "a"];
+const SPARKLE_COLORS = ["#ffffff", "#7fe3ff", "#ff9ad0", "#d8ff7a"];
 
-  function submit(event: FormEvent) {
-    event.preventDefault();
-    const subject = `Recado do site${name ? `, de ${name}` : ""}`;
-    window.location.href = `mailto:${socialLinks.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(message)}`;
-    sfx.ding();
-    setSent(true);
-  }
-
-  return (
-    <form className="scrap-form" onSubmit={submit}>
-      <label htmlFor="scrap-name">seu nome</label>
-      <input
-        id="scrap-name"
-        value={name}
-        onChange={(e) => setName(e.target.value)}
-        autoComplete="name"
-        placeholder="como você quer ser chamado"
-      />
-      <label htmlFor="scrap-message">recado</label>
-      <textarea
-        id="scrap-message"
-        value={message}
-        onChange={(e) => setMessage(e.target.value)}
-        required
-        rows={4}
-        maxLength={2000}
-        placeholder="fala de um projeto, de uma vaga ou só manda um oi :)"
-      />
-      <div className="scrap-actions">
-        <button type="submit" className="btn btn-aqua" data-sfx="none">
-          enviar recado
-        </button>
-        <span className="scrap-hint" aria-live="polite">
-          {sent ? "abrimos seu e-mail com o recado pronto. é só enviar!" : "o recado abre no seu e-mail, pronto para enviar"}
-        </span>
-      </div>
-    </form>
-  );
+function spawn(className: string, x: number, y: number, vars: Record<string, string> = {}) {
+  const el = document.createElement("span");
+  el.className = className;
+  el.style.left = `${x}px`;
+  el.style.top = `${y}px`;
+  for (const [k, v] of Object.entries(vars)) el.style.setProperty(k, v);
+  el.addEventListener("animationend", () => el.remove(), { once: true });
+  document.body.appendChild(el);
+  return el;
 }
 
-// Camada de efeitos globais: som de clique, brilhinhos no cursor e o toast de "online".
+// Camada de efeitos globais: som em todo clique, bolha onde clicar, brilhinhos no cursor,
+// toast de "online", código Konami e o título da aba chamando quando você sai.
 export function FxLayer() {
   const [toast, setToast] = useState(false);
+  const [secret, setSecret] = useState(false);
 
   useEffect(() => {
-    const onClick = (e: MouseEvent) => {
-      const el = (e.target as HTMLElement).closest<HTMLElement>("a, button");
-      if (!el || el.dataset.sfx === "none") return;
-      if (el.dataset.sfx === "pop") sfx.pop();
-      else sfx.click();
-    };
-    document.addEventListener("click", onClick);
-
-    const fine = window.matchMedia("(pointer: fine)").matches;
     const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    const onDown = (e: PointerEvent) => {
+      if (e.button !== 0) return;
+      const el = (e.target as HTMLElement).closest<HTMLElement>("a, button, label, input, textarea, [role=tab], .postit");
+      if (el?.dataset.sfx === "none") return;
+      if (el?.dataset.sfx === "pop") sfx.pop();
+      else sfx.click();
+      if (!el && !calm) spawn("ripple", e.clientX, e.clientY);
+    };
+    document.addEventListener("pointerdown", onDown);
+
     let lx = 0;
     let ly = 0;
     let alive = 0;
-    const colors = ["#ffffff", "#7fe3ff", "#ff9ad0", "#d8ff7a"];
     const onMove = (e: PointerEvent) => {
       if (Math.hypot(e.clientX - lx, e.clientY - ly) < 26 || alive > 18) return;
       lx = e.clientX;
       ly = e.clientY;
-      const s = document.createElement("span");
-      s.className = "sparkle";
-      s.style.left = `${e.clientX + (Math.random() * 16 - 8)}px`;
-      s.style.top = `${e.clientY + (Math.random() * 16 - 8)}px`;
-      s.style.setProperty("--c", colors[Math.floor(Math.random() * colors.length)]);
-      s.style.setProperty("--z", String(0.6 + Math.random() * 0.8));
       alive++;
-      s.addEventListener("animationend", () => {
-        s.remove();
-        alive--;
-      });
-      document.body.appendChild(s);
+      spawn("sparkle", e.clientX + (Math.random() * 16 - 8), e.clientY + (Math.random() * 16 - 8), {
+        "--c": SPARKLE_COLORS[Math.floor(Math.random() * 4)],
+        "--z": String(0.6 + Math.random() * 0.8),
+      }).addEventListener("animationend", () => alive--, { once: true });
     };
-    if (fine && !calm) window.addEventListener("pointermove", onMove, { passive: true });
+    if (window.matchMedia("(pointer: fine)").matches && !calm) window.addEventListener("pointermove", onMove, { passive: true });
+
+    let typed: string[] = [];
+    const onKey = (e: KeyboardEvent) => {
+      typed = [...typed, e.key.length === 1 ? e.key.toLowerCase() : e.key].slice(-KONAMI.length);
+      if (typed.join() !== KONAMI.join()) return;
+      typed = [];
+      sfx.tada();
+      if (audioState().sound) play(2);
+      setSecret(true);
+      if (!calm)
+        for (let i = 0; i < 70; i++)
+          window.setTimeout(
+            () =>
+              spawn("sparkle sparkle-rain", Math.random() * innerWidth, -20, {
+                "--c": SPARKLE_COLORS[i % 4],
+                "--z": String(0.8 + Math.random()),
+              }),
+            i * 40,
+          );
+      window.setTimeout(() => setSecret(false), 4200);
+    };
+    window.addEventListener("keydown", onKey);
+
+    const title = document.title;
+    const onVisibility = () => {
+      document.title = document.hidden ? "(1) Higor te chamou! 👋" : title;
+    };
+    document.addEventListener("visibilitychange", onVisibility);
 
     let showTimer: number | undefined;
     const showToast = () => {
@@ -200,10 +192,13 @@ export function FxLayer() {
     window.addEventListener("hw:entered", showToast);
 
     return () => {
-      document.removeEventListener("click", onClick);
+      document.removeEventListener("pointerdown", onDown);
       window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("keydown", onKey);
+      document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("hw:entered", showToast);
       window.clearTimeout(showTimer);
+      document.title = title;
     };
   }, []);
 
@@ -213,24 +208,32 @@ export function FxLayer() {
     return () => window.clearTimeout(t);
   }, [toast]);
 
-  if (!toast) return null;
   return (
-    <div className="toast" role="status">
-      <div className="toast-bar">
-        <span>mensagem instantânea</span>
-        <button type="button" aria-label="Fechar aviso" onClick={() => setToast(false)}>
-          <X size={13} aria-hidden="true" />
-        </button>
-      </div>
-      <div className="toast-body">
-        <img src="/euu.jpg" alt="" width={44} height={44} />
-        <p>
-          <strong>Higor Wilvert</strong> acabou de entrar.
-          <a href="#recados" onClick={() => setToast(false)}>
-            mandar um recado
-          </a>
+    <>
+      {secret && (
+        <p className="secret-banner" role="status">
+          código secreto ativado! +30 vidas
         </p>
-      </div>
-    </div>
+      )}
+      {toast && (
+        <div className="toast" role="status">
+          <div className="toast-bar">
+            <span>mensagem instantânea</span>
+            <button type="button" aria-label="Fechar aviso" onClick={() => setToast(false)}>
+              <X size={13} aria-hidden="true" />
+            </button>
+          </div>
+          <div className="toast-body">
+            <img src="/euu.jpg" alt="" width={44} height={44} />
+            <p>
+              <strong>Higor Wilvert</strong> acabou de entrar.
+              <a href="#recados" onClick={() => setToast(false)}>
+                mandar um recado
+              </a>
+            </p>
+          </div>
+        </div>
+      )}
+    </>
   );
 }

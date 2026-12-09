@@ -28,6 +28,7 @@ const subscribe = (l: () => void) => {
 };
 const snapshot = () => state;
 export const useAudio = () => useSyncExternalStore(subscribe, snapshot, snapshot);
+export const audioState = snapshot;
 
 /* ───────────── grafo de áudio ───────────── */
 
@@ -408,11 +409,157 @@ const rnb: Song = (() => {
   };
 })();
 
+// 5. electro de rave: baixo ácido ressonante, stabs e uma virada de caixa
+const electro: Song = (() => {
+  const chords = [
+    [65, 68, 72],
+    [65, 68, 73],
+    [63, 68, 72],
+    [63, 67, 70],
+  ];
+  const roots = [41, 37, 44, 39];
+  const stabs = [0, 3, 6, 10, 12];
+  return {
+    bpm: 128,
+    bars: 64,
+    play(bar, step, t, sd) {
+      const ci = Math.floor(bar / 2) % 4;
+      const brk = bar >= 32 && bar < 40;
+      const stabsOn = (bar >= 16 && bar < 32) || (bar >= 40 && bar < 56);
+      if (!brk) {
+        if (step % 4 === 0) kick(t, 0.95);
+        if (bar >= 8 && (step === 4 || step === 12)) clap(t, 0.32);
+        if (step % 4 === 2) hat(t, 0.1, true);
+        else if (bar >= 16) hat(t, 0.03);
+        if (step % 4 !== 0) {
+          const open = bar < 16 ? 350 + (bar % 8) * 260 : 2600;
+          tone({ freq: mtof(roots[ci] + (step % 4 === 2 ? 12 : 0)), t, dur: sd * 0.7, type: "sawtooth", gain: 0.11, release: 0.05, cutoff: open, cutoffEnd: 160, q: 9 });
+          tone({ freq: mtof(roots[ci]), t, dur: sd * 0.7, type: "square", gain: 0.05, release: 0.05, cutoff: 500 });
+        }
+      } else {
+        if (step === 0 && bar % 2 === 0)
+          for (const m of chords[ci])
+            for (const dt of [-12, 12])
+              tone({ freq: mtof(m), t, dur: sd * 30, type: "sawtooth", detune: dt, gain: 0.02, attack: 0.6, release: 0.8, cutoff: 600 + (bar - 32) * 300, wet: 0.5 });
+        // virada de caixa: semínimas, colcheias e semicolcheias
+        const every = bar < 36 ? 0 : bar < 38 ? 4 : bar < 39 ? 2 : 1;
+        if (every && step % every === 0) snare(t, 0.1 + (bar - 36) * 0.05 + step * 0.006, 0.2);
+        if (bar === 36 && step === 0) hiss(t, { dur: sd * 64, gain: 0.14, type: "highpass", freq: 300, freqEnd: 10000, swell: true, wet: 0.3 });
+      }
+      if (bar === 40 && step === 0) hiss(t, { dur: 1.8, gain: 0.2, type: "highpass", freq: 5000, wet: 0.45 });
+      if (stabsOn && stabs.includes(step))
+        for (const m of chords[ci])
+          for (const dt of [-14, 0, 14])
+            tone({ freq: mtof(m), t, dur: sd * 1.2, type: "sawtooth", detune: dt, gain: 0.022, release: 0.12, cutoff: 5000, cutoffEnd: 900, wet: 0.3 });
+    },
+  };
+})();
+
+// 6. bossa de lounge de shopping: violão/rhodes no ritmo, clave e flauta
+const bossa: Song = (() => {
+  const chords = [
+    [52, 55, 59, 62],
+    [52, 55, 59, 62],
+    [53, 57, 60, 64],
+    [53, 59, 64, 69],
+    [50, 55, 59, 64],
+    [55, 61, 65, 69],
+    [53, 57, 60, 64],
+    [53, 56, 59, 62],
+  ];
+  const roots = [36, 36, 38, 43, 40, 45, 38, 43];
+  const comp = [
+    [0, 3, 6, 10, 12],
+    [2, 6, 9, 12],
+  ];
+  const clave = [
+    [0, 6, 12],
+    [4, 8],
+  ];
+  // passo: [nota, duração em passos]
+  const mel: Record<number, [number, number]>[] = [
+    { 0: [79, 6], 6: [76, 2], 8: [74, 4], 12: [76, 4] },
+    { 0: [71, 12] },
+    { 0: [77, 6], 6: [76, 2], 8: [74, 4], 12: [72, 4] },
+    { 0: [76, 12] },
+    { 0: [74, 4], 4: [71, 4], 8: [74, 4], 12: [79, 4] },
+    { 0: [77, 8], 8: [73, 8] },
+    { 0: [76, 6], 6: [77, 2], 8: [81, 8] },
+    { 0: [80, 6], 6: [79, 2], 8: [77, 4], 12: [74, 4] },
+  ];
+  return {
+    bpm: 132,
+    bars: 56,
+    play(bar, step, t, sd) {
+      const ci = bar % 8;
+      const lead = (bar >= 8 && bar < 24) || (bar >= 32 && bar < 48);
+      const solo = bar >= 24 && bar < 32;
+      if (comp[bar % 2].includes(step))
+        for (const m of chords[ci]) fm(mtof(m), t, { ratio: 1, index: 0.7, dur: 0.55, gain: 0.034, wet: 0.3 });
+      if (step === 0) tone({ freq: mtof(roots[ci]), t, dur: sd * 7, type: "triangle", gain: 0.28, release: 0.1, cutoff: 700 });
+      if (step === 8) tone({ freq: mtof(roots[ci] + 7), t, dur: sd * 6, type: "triangle", gain: 0.24, release: 0.1, cutoff: 700 });
+      if (bar >= 4 && bar < 52) {
+        if (clave[bar % 2].includes(step)) {
+          hiss(t, { dur: 0.03, gain: 0.22, type: "bandpass", freq: 1700, q: 6 });
+          tone({ freq: 820, t, dur: 0.005, release: 0.03, gain: 0.06, type: "triangle" });
+        }
+        if (step % 2 === 0) hiss(t, { dur: step % 4 === 2 ? 0.09 : 0.05, gain: step % 4 === 2 ? 0.04 : 0.022, type: "bandpass", freq: 5200, q: 0.6 });
+        if (step === 0 || step === 8) kick(t, 0.38);
+      }
+      const note = mel[ci][step];
+      if (lead && note) tone({ freq: mtof(note[0]), t, dur: sd * note[1], type: "triangle", gain: 0.07, attack: 0.04, release: 0.25, cutoff: 2600, wet: 0.45 });
+      if (solo && step % 2 === 0) fm(mtof(chords[ci][(step / 2) % 4] + 12), t, { ratio: 3.5, index: 1.1, dur: 0.9, gain: 0.045, wet: 0.5 });
+    },
+  };
+})();
+
+// 7. toque polifônico: FM de celular flip, com a subida de tom no final
+const ring: Song = (() => {
+  const chords = [
+    [60, 64, 67],
+    [55, 59, 62],
+    [57, 60, 64],
+    [53, 57, 60],
+  ];
+  const tune = [
+    [76, 0, 79, 76, 84, 0, 83, 79],
+    [74, 0, 79, 74, 83, 0, 81, 79],
+    [72, 0, 76, 81, 84, 83, 81, 76],
+    [77, 0, 81, 84, 86, 0, 84, 0],
+  ];
+  return {
+    bpm: 125,
+    bars: 48,
+    play(bar, step, t, sd) {
+      const ci = bar % 4;
+      const up = bar >= 32 ? 2 : 0;
+      const ch = chords[ci];
+      if (step % 2 === 0) {
+        if (bar >= 4) fm(mtof(ch[(step / 2) % 3] + up), t, { ratio: 2, index: 0.6, dur: 0.18, gain: 0.03, wet: 0.1 });
+        const m = tune[ci][step / 2];
+        if (m) {
+          fm(mtof(m + up), t, { ratio: 1, index: 1.4, dur: sd * 1.8, gain: 0.075, wet: 0.15 });
+          if (bar >= 16) fm(mtof(m + up - 12), t, { ratio: 1, index: 1, dur: sd * 1.8, gain: 0.04, wet: 0.15 });
+        }
+      }
+      if (bar >= 8) {
+        if (step % 4 === 0) tone({ freq: mtof(ch[0] - 24 + up), t, dur: sd * 2.5, type: "square", gain: 0.07, release: 0.04, cutoff: 900 });
+        if (step === 0 || step === 8) kick(t, 0.6, true);
+        if (step === 4 || step === 12) hiss(t, { dur: 0.08, gain: 0.16, type: "bandpass", freq: 3000, q: 0.7 });
+        if (step % 2 === 0) hat(t, 0.035);
+      }
+    },
+  };
+})();
+
 export const playlist: Track[] = [
   { title: "Eurodance 2004 (Radio Edit)", artist: "DJ Wilvert", song: euro },
   { title: "Aero Dreams", artist: "Bolhas de Sabão", song: aero },
   { title: "LAN House às 3 da Manhã", artist: "8-bit Wilvert", song: chip },
   { title: "Madrugada no Messenger", artist: "Wilvert feat. Discada", song: rnb },
+  { title: "Electro de Rave 2008", artist: "Wilvert & os Glowsticks", song: electro },
+  { title: "Bossa no Lounge do Shopping", artist: "Wilvert Trio", song: bossa },
+  { title: "Toque Polifônico 40 Vozes", artist: "Celular Flip", song: ring },
 ];
 
 /* ───────────── sequenciador ───────────── */
@@ -583,5 +730,19 @@ export const sfx = {
     const t = c.currentTime;
     for (let i = 0; i < 10; i++)
       tone({ freq: i % 2 ? 92 : 74, t: t + i * 0.045, dur: 0.03, release: 0.02, type: "square", gain: 0.16, cutoff: 1100, to: sfxIn });
+  },
+  blub() {
+    const c = ready();
+    if (!c) return;
+    const t = c.currentTime;
+    tone({ freq: 900, slide: 250, t, dur: 0.02, release: 0.09, gain: 0.12, to: sfxIn, wet: 0.3 });
+    tone({ freq: 1300, slide: 400, t: t + 0.09, dur: 0.02, release: 0.08, gain: 0.08, to: sfxIn, wet: 0.3 });
+  },
+  tada() {
+    const c = ready();
+    if (!c) return;
+    const t = c.currentTime;
+    [72, 76, 79, 84].forEach((m, i) => fm(mtof(m), t + i * 0.06, { ratio: 3.5, index: 1.2, dur: 1.2, gain: 0.08, wet: 0.5, to: sfxIn }));
+    for (const m of [60, 64, 67, 72]) tone({ freq: mtof(m), t: t + 0.26, dur: 0.5, attack: 0.02, release: 0.8, type: "triangle", gain: 0.05, to: sfxIn, wet: 0.5 });
   },
 };

@@ -7,7 +7,9 @@ import {
   SiNodedotjs, SiPostgresql, SiPrisma, SiQt, SiReact, SiSwift, SiTailwindcss, SiTypescript,
 } from "react-icons/si";
 import { communities, currentRole, experiences, featuredProject, navigation, profileTabs, projects, socialLinks } from "@/lib/portfolio";
-import { NowPlaying, NudgeButton, ProfileTabs, ScrapForm, SoundToggle, VisitCounter } from "./widgets";
+import Guestbook from "./guestbook";
+import { Aquarium, PostIt } from "./toys";
+import { NowPlaying, NudgeButton, ProfileTabs, SoundToggle, VisitCounter } from "./widgets";
 
 type Icon = ComponentType<{ className?: string; "aria-hidden"?: boolean; color?: string }>;
 
@@ -157,6 +159,14 @@ export function ProfileHero() {
           </li>
         </ul>
       </div>
+      <PostIt color="yellow" tilt={4} className="postit-hero">
+        <p className="postit-title">to-do 2026</p>
+        <ul>
+          <li className="done">entrar na {currentRole.company}</li>
+          <li className="done">colocar a Kiwi no ar</li>
+          <li>dominar o mundo</li>
+        </ul>
+      </PostIt>
     </section>
   );
 }
@@ -198,6 +208,13 @@ export function Sidebar() {
         <VisitCounter />
         <p className="side-connection">conexão: 56 kbps (mentira, é fibra)</p>
       </div>
+      <div className="panel side-card">
+        <p className="side-label">aquário</p>
+        <Aquarium />
+      </div>
+      <PostIt color="pink" tilt={-4} className="postit-side">
+        me chama pra um café ☕ ou pra um projeto novo!
+      </PostIt>
     </aside>
   );
 }
@@ -267,7 +284,9 @@ export function ProjectsPanel() {
               <Image src={project.image} alt={`Logo do ${project.title}`} width={160} height={160} />
             </div>
             <div>
-              <p className="kicker">{project.category}</p>
+              <p className="kicker">
+                {project.category === "Em desenvolvimento" ? <span className="construction">em construção</span> : project.category}
+              </p>
               <h3>{project.title}</h3>
               <p>{project.description}</p>
               <ul className="checks">
@@ -339,7 +358,12 @@ export function ScrapsPanel() {
           </p>
         </div>
       </div>
-      <ScrapForm />
+      <div className="guestbook-wrap">
+        <PostIt color="blue" tilt={3} className="postit-scraps">
+          seja legal nos recados :)
+        </PostIt>
+        <Guestbook />
+      </div>
       <ul className="contact-row">
         {contacts.map(({ icon: ContactIcon, label, href }) => (
           <li key={label}>

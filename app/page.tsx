@@ -12,6 +12,7 @@ import {
   Sidebar,
   Topbar,
 } from "@/components/profile";
+import { Screensaver } from "@/components/toys";
 import { FxLayer } from "@/components/widgets";
 
 export default function Home() {
@@ -38,6 +39,7 @@ export default function Home() {
       <Footer />
       <Player />
       <FxLayer />
+      <Screensaver />
       <BootScreen />
     </>
   );
