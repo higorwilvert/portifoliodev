@@ -170,7 +170,7 @@ function fm(freq: number, t: number, o: { ratio: number; index: number; dur: num
   mod.stop(t + o.dur + 0.05);
 }
 
-function hiss(t: number, o: { dur: number; gain: number; type: BiquadFilterType; freq: number; q?: number; wet?: number; freqEnd?: number; swell?: boolean }) {
+function hiss(t: number, o: { dur: number; gain: number; type: BiquadFilterType; freq: number; q?: number; wet?: number; freqEnd?: number; swell?: boolean; to?: AudioNode }) {
   const c = ctx!;
   const src = c.createBufferSource();
   src.buffer = noise;
@@ -190,7 +190,7 @@ function hiss(t: number, o: { dur: number; gain: number; type: BiquadFilterType;
     g.gain.exponentialRampToValueAtTime(0.0001, t + o.dur);
   }
   src.connect(f).connect(g);
-  send(g, musicIn, o.wet ?? 0);
+  send(g, o.to ?? musicIn, o.wet ?? 0);
   src.start(t, Math.random() * 0.5);
   src.stop(t + o.dur + 0.1);
 }
@@ -737,6 +737,28 @@ export const sfx = {
     const t = c.currentTime;
     tone({ freq: 900, slide: 250, t, dur: 0.02, release: 0.09, gain: 0.12, to: sfxIn, wet: 0.3 });
     tone({ freq: 1300, slide: 400, t: t + 0.09, dur: 0.02, release: 0.08, gain: 0.08, to: sfxIn, wet: 0.3 });
+  },
+  // internet discada (~3,2 s): número discado, tom do provedor, handshake e o chiado.
+  // Devolve uma função que corta o som (para quando o visitante pula a abertura).
+  modem() {
+    const c = ready();
+    if (!c) return () => {};
+    const bus = c.createGain();
+    bus.connect(sfxIn);
+    let t = c.currentTime + 0.05;
+    const dtmf = [[852, 1209], [697, 1336], [941, 1336], [770, 1477], [697, 1209], [852, 1477], [770, 1336]];
+    dtmf.forEach(([lo, hi], i) => {
+      for (const freq of [lo, hi]) tone({ freq, t: t + i * 0.105, dur: 0.07, release: 0.01, gain: 0.05, to: bus });
+    });
+    t += 0.85;
+    tone({ freq: 2100, t, dur: 0.5, attack: 0.02, release: 0.03, gain: 0.05, to: bus });
+    t += 0.58;
+    for (let i = 0; i < 14; i++) tone({ freq: [1270, 1070, 2225, 2025, 1650, 980][i % 6], t: t + i * 0.03, dur: 0.025, release: 0.005, type: "triangle", gain: 0.045, to: bus });
+    t += 0.45;
+    hiss(t, { dur: 0.95, gain: 0.06, type: "bandpass", freq: 1800, q: 1.4, to: bus });
+    for (let i = 0; i < 6; i++) tone({ freq: 600 + (i % 3) * 700, t: t + i * 0.11, dur: 0.06, release: 0.02, type: "square", gain: 0.014, cutoff: 2600, to: bus });
+    hiss(t + 0.6, { dur: 0.95, gain: 0.05, type: "highpass", freq: 1500, to: bus });
+    return () => bus.gain.setTargetAtTime(0, c.currentTime, 0.03);
   },
   tada() {
     const c = ready();

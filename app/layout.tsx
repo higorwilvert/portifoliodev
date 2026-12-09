@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next/types";
 import type React from "react";
-import { Gloria_Hallelujah, Nunito, Silkscreen, VT323 } from "next/font/google";
+import { Gloria_Hallelujah, Nunito, Silkscreen } from "next/font/google";
 import "./globals.css";
 
 const nunito = Nunito({
@@ -21,13 +21,6 @@ const gloria = Gloria_Hallelujah({
   subsets: ["latin"],
   weight: "400",
   variable: "--font-hand",
-  display: "swap",
-});
-
-const vt323 = VT323({
-  subsets: ["latin"],
-  weight: "400",
-  variable: "--font-crt",
   display: "swap",
 });
 
@@ -56,11 +49,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="pt-BR" className={`${nunito.variable} ${silkscreen.variable} ${gloria.variable} ${vt323.variable}`} suppressHydrationWarning>
+    <html lang="pt-BR" className={`${nunito.variable} ${silkscreen.variable} ${gloria.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: bootScript }} />
         <noscript>
-          <style>{`.boot{display:none}html{overflow:auto}.hero-card,.columns,.wordmark-text>span{animation:none!important}`}</style>
+          <style>{`.boot{display:none}html{overflow:auto}.wordmark-text>span{animation:none!important}`}</style>
         </noscript>
       </head>
       <body>{children}</body>

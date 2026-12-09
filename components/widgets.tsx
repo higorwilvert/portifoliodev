@@ -117,7 +117,7 @@ function spawn(className: string, x: number, y: number, vars: Record<string, str
   return el;
 }
 
-// Camada de efeitos globais: som em todo clique, bolha onde clicar, brilhinhos no cursor,
+// Camada de efeitos globais: som em todo clique, bolha onde clicar,
 // toast de "online", código Konami e o título da aba chamando quando você sai.
 export function FxLayer() {
   const [toast, setToast] = useState(false);
@@ -135,21 +135,6 @@ export function FxLayer() {
       if (!el && !calm) spawn("ripple", e.clientX, e.clientY);
     };
     document.addEventListener("pointerdown", onDown);
-
-    let lx = 0;
-    let ly = 0;
-    let alive = 0;
-    const onMove = (e: PointerEvent) => {
-      if (Math.hypot(e.clientX - lx, e.clientY - ly) < 26 || alive > 18) return;
-      lx = e.clientX;
-      ly = e.clientY;
-      alive++;
-      spawn("sparkle", e.clientX + (Math.random() * 16 - 8), e.clientY + (Math.random() * 16 - 8), {
-        "--c": SPARKLE_COLORS[Math.floor(Math.random() * 4)],
-        "--z": String(0.6 + Math.random() * 0.8),
-      }).addEventListener("animationend", () => alive--, { once: true });
-    };
-    if (window.matchMedia("(pointer: fine)").matches && !calm) window.addEventListener("pointermove", onMove, { passive: true });
 
     let typed: string[] = [];
     const onKey = (e: KeyboardEvent) => {
@@ -193,7 +178,6 @@ export function FxLayer() {
 
     return () => {
       document.removeEventListener("pointerdown", onDown);
-      window.removeEventListener("pointermove", onMove);
       window.removeEventListener("keydown", onKey);
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("hw:entered", showToast);

@@ -1,71 +1,86 @@
 "use client";
 
-import { Power } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Globe, Home, Phone, RotateCw, X } from "lucide-react";
 import Image from "next/image";
-import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { play, setSound, sfx } from "@/lib/audio";
-import { Avatar } from "./avatars";
 
-type Phase = "crt" | "bios" | "splash" | "login" | "welcome" | "leaving" | "off" | "dark" | "gone";
+// Abertura: um navegador de 2007 sem internet. O visitante conecta na discada,
+// o perfil carrega aos pedaços como numa 56k e o navegador some em "tela cheia".
+type Phase = "offline" | "dial" | "load" | "full" | "gone";
 
-const BIOS = [
-  "HW Systems BIOS v2.0.07 — (C) 2007-2026 Higor Wilvert",
-  "CPU: Cérebro Dual Core @ 3,0 GHz (com café)",
-  "MEM",
-  "Detectando IDE primário ...... NestJS, React, Node.js",
-  "Detectando IDE secundário .... PostgreSQL, SQL Server",
-  "Unidade de CD-ROM ............ HW_PLAYER.EXE (7 faixas)",
-  "Iniciando perfil.exe ...",
+const DIAL: [number, string][] = [
+  [0, "Discando para o provedor"],
+  [1000, "Negociando a conexão"],
+  [2300, "Conectado a 56,6 kbps"],
 ];
-
-const SPARKS = [
-  ["0deg", "#5ff0ff"],
-  ["90deg", "#8cff5a"],
-  ["180deg", "#ff6fb5"],
-  ["270deg", "#ffd23f"],
+const LOAD: [number, string][] = [
+  [0, "Aguardando resposta do site…"],
+  [450, "Abrindo página"],
+  [1300, "Baixando imagens (4 itens restantes)…"],
+  [2300, "Baixando imagens (1 item restante)…"],
+  [3050, "Concluído"],
 ];
+const DIAL_MS = 3200;
+const LOAD_MS = 3400;
+const FULL_MS = 650;
 
-function Orb({ size }: { size: number }) {
+function Orb({ size, className = "" }: { size: number; className?: string }) {
   return (
-    <span className="boot-orb" style={{ width: size, height: size }}>
+    <span className={`boot-orb ${className}`} style={{ width: size, height: size }}>
       <Image src="/LogoHWBranco.png" alt="" width={size} height={size} priority />
     </span>
   );
 }
 
 export default function BootScreen() {
-  const [phase, setPhase] = useState<Phase>("crt");
-  const [line, setLine] = useState(0);
-  const [mem, setMem] = useState(0);
-  const firstTile = useRef<HTMLButtonElement>(null);
+  const [phase, setPhase] = useState<Phase>("offline");
+  const [step, setStep] = useState(0);
+  const [withSound, setWithSound] = useState(true);
+  const [host, setHost] = useState("");
+  const connectBtn = useRef<HTMLButtonElement>(null);
+  const stopModem = useRef(() => {});
 
   useEffect(() => {
     if (document.documentElement.dataset.booted) return setPhase("gone");
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) setPhase("login");
+    setHost(location.host);
+    connectBtn.current?.focus();
   }, []);
 
-  // linha do tempo da inicialização
+  // linha do tempo depois do "Conectar"
   useEffect(() => {
     const timers: number[] = [];
     const at = (ms: number, fn: () => void) => timers.push(window.setTimeout(fn, ms));
-    if (phase === "crt") at(480, () => setPhase("bios"));
-    if (phase === "bios") {
-      setLine(0);
-      BIOS.forEach((_, i) => at(120 + i * 230, () => setLine(i + 1)));
-      const memStart = 120 + 2 * 230;
-      for (let k = 1; k <= 10; k++) at(memStart + k * 45, () => setMem(Math.round((524288 * k) / 10)));
-      at(120 + BIOS.length * 230 + 380, () => setPhase("splash"));
+    const root = document.documentElement;
+    if (phase === "dial") {
+      DIAL.forEach(([ms], i) => at(ms, () => setStep(i)));
+      at(DIAL_MS, () => {
+        setStep(0);
+        setPhase("load");
+      });
     }
-    if (phase === "splash") at(2600, () => setPhase("login"));
-    if (phase === "off") at(650, () => setPhase("dark"));
-    if (phase === "login") firstTile.current?.focus();
+    if (phase === "load") {
+      root.dataset.net = "load";
+      LOAD.forEach(([ms], i) => at(ms, () => setStep(i)));
+      at(LOAD_MS, () => setPhase("full"));
+    }
+    if (phase === "full") {
+      delete root.dataset.net;
+      stopModem.current();
+      at(FULL_MS, () => {
+        root.dataset.booted = "1";
+        window.dispatchEvent(new Event("hw:entered"));
+        if (withSound) play(0);
+        setPhase("gone");
+      });
+    }
     return () => timers.forEach(window.clearTimeout);
-  }, [phase]);
+  }, [phase, withSound]);
 
-  // qualquer tecla ou clique pula direto para o login
+  // qualquer tecla ou clique pula o carregamento
   useEffect(() => {
-    if (phase !== "crt" && phase !== "bios" && phase !== "splash") return;
-    const skip = () => setPhase("login");
+    if (phase !== "dial" && phase !== "load") return;
+    const skip = () => setPhase("full");
     window.addEventListener("keydown", skip);
     window.addEventListener("pointerdown", skip);
     return () => {
@@ -74,134 +89,113 @@ export default function BootScreen() {
     };
   }, [phase]);
 
-  function enter(withSound: boolean) {
+  function connect() {
     try {
       sessionStorage.setItem("hw-booted", "1");
     } catch {}
     setSound(withSound);
-    if (withSound) {
-      sfx.chime();
-      window.setTimeout(() => play(0), 1900);
-    }
-    setPhase("welcome");
-    window.setTimeout(() => setPhase("leaving"), 1500);
-    window.setTimeout(() => {
-      document.documentElement.dataset.booted = "1";
-      window.dispatchEvent(new Event("hw:entered"));
-      setPhase("gone");
-    }, 2200);
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return setPhase("full");
+    stopModem.current = sfx.modem();
+    setStep(0);
+    setPhase("dial");
   }
 
   if (phase === "gone") return null;
 
+  const url = `http://${host}/`;
+  const busy = phase === "dial" || phase === "load";
+  const status =
+    phase === "offline"
+      ? "Desconectado"
+      : phase === "dial"
+        ? DIAL[step][1] + (step < DIAL.length - 1 ? "…" : "")
+        : phase === "load" && step < LOAD.length - 1
+          ? step === 1
+            ? `Abrindo página ${url}…`
+            : LOAD[step][1]
+          : "Concluído";
+
   return (
-    <div className={`boot is-${phase}`} role="dialog" aria-modal="true" aria-label="Inicialização do perfil">
-      {(phase === "crt" || phase === "bios") && (
-        <div className="bios">
-          <div className="bios-head">
-            <Orb size={54} />
-            <span>
-              HW Systems
-              <br />
-              Aero Edition
-            </span>
+    <div className={`boot is-${phase}`} role="dialog" aria-modal="true" aria-label="Conectando ao perfil">
+      <div className="net-top" aria-hidden="true">
+        <div className="net-tabs">
+          <div className="net-tab">
+            {busy ? <span className="net-spin" /> : <Orb size={16} />}
+            <span>{phase === "offline" ? "Sem conexão" : phase === "dial" ? "Conectando…" : "Higor Wilvert | perfil"}</span>
           </div>
-          <ul className="bios-lines" aria-hidden="true">
-            {BIOS.slice(0, line).map((text) => (
-              <li key={text}>{text === "MEM" ? `Memória: ${String(mem).padStart(6, "0")}K ${mem === 524288 ? "OK" : ""}` : text}</li>
-            ))}
-            <li className="bios-cursor">_</li>
-          </ul>
-          <p className="bios-foot">pressione qualquer tecla para pular</p>
         </div>
-      )}
-
-      {phase === "splash" && (
-        <div className="splash" aria-hidden="true">
-          <div className="splash-logo">
-            <div className="sparks">
-              {SPARKS.map(([a, c]) => (
-                <i key={a} style={{ "--a": a, "--c": c } as CSSProperties} />
-              ))}
-            </div>
-            <div className="splash-flash" />
-            <Orb size={104} />
-            <p className="boot-title">
-              higor<span>.wilvert</span>
-            </p>
-          </div>
-          <div className="boot-progress">
-            <span />
-          </div>
-          <p className="splash-copy">perfil.exe · edição de colecionador</p>
+        <div className="net-bar">
+          <span className="net-btn net-btn-back">
+            <ArrowLeft size={18} />
+          </span>
+          <span className="net-btn net-btn-hide">
+            <ArrowRight size={15} />
+          </span>
+          <span className="net-btn net-btn-hide">{busy ? <X size={15} /> : <RotateCw size={14} />}</span>
+          <span className="net-btn net-btn-hide">
+            <Home size={15} />
+          </span>
+          <span className="net-url">
+            <Globe size={15} />
+            <span>{url}</span>
+          </span>
+          <Orb size={30} className="net-throbber" />
         </div>
-      )}
+      </div>
 
-      {(phase === "login" || phase === "welcome" || phase === "leaving") && (
-        <div className="login">
-          <div className="login-band" />
-          {phase === "login" ? (
-            <div className="login-main">
-              <div className="login-brand">
-                <Orb size={84} />
-                <p className="boot-title">
-                  higor<span>.wilvert</span>
-                </p>
-                <p className="login-lead">para começar, escolha como você quer entrar</p>
-              </div>
-              <div className="login-divider" aria-hidden="true" />
-              <ul className="login-users">
-                <li>
-                  <button ref={firstTile} type="button" className="user-tile" onClick={() => enter(true)}>
-                    <Avatar kind="peixe" size={68} />
-                    <span>
-                      <strong>Visitante</strong>
-                      <small>entrar com som: música e efeitos</small>
-                    </span>
-                  </button>
-                </li>
-                <li>
-                  <button type="button" className="user-tile" onClick={() => enter(false)}>
-                    <Avatar kind="lua" size={68} />
-                    <span>
-                      <strong>Visitante silencioso</strong>
-                      <small>entrar sem som</small>
-                    </span>
-                  </button>
-                </li>
-              </ul>
-            </div>
-          ) : (
-            <div className="welcome" role="status">
-              <p className="welcome-text">bem-vindo</p>
-              <span className="busy" aria-hidden="true" />
-              <p className="welcome-sub">carregando suas configurações pessoais…</p>
-            </div>
-          )}
-          <div className="login-band login-band-bottom">
-            {phase === "login" && (
+      <div className="net-page">
+        {(phase === "offline" || phase === "dial") && (
+          <div className="net-card" aria-live="polite">
+            <Orb size={56} className="net-orb" />
+            {phase === "offline" ? (
               <>
-                <button type="button" className="power" onClick={() => setPhase("off")}>
-                  <span className="power-icon" aria-hidden="true">
-                    <Power size={15} />
-                  </span>
-                  desligar
-                </button>
-                <p>dá pra ligar ou desligar o som depois, lá no topo</p>
+                <h2>Você ainda não está conectado</h2>
+                <p>O perfil do Higor fica do outro lado da linha telefônica. Conecte a internet discada para carregar a página.</p>
+                <div className="net-actions">
+                  <button ref={connectBtn} type="button" className="btn btn-aqua btn-lg" onClick={connect}>
+                    <Phone size={17} aria-hidden="true" />
+                    Conectar
+                  </button>
+                  <label className="net-sound">
+                    <input type="checkbox" checked={withSound} onChange={(e) => setWithSound(e.target.checked)} />
+                    com som (modem e música)
+                  </label>
+                </div>
+              </>
+            ) : (
+              <>
+                <h2>Conectando…</h2>
+                <ol className="net-steps">
+                  {DIAL.map(([, text], i) => {
+                    const state = i < step || step === DIAL.length - 1 ? "done" : i === step ? "now" : "next";
+                    return (
+                      <li key={text} data-state={state}>
+                        <span className="net-mark">{state === "done" && <Check size={12} strokeWidth={3} />}</span>
+                        {text}
+                      </li>
+                    );
+                  })}
+                </ol>
               </>
             )}
           </div>
-        </div>
-      )}
+        )}
+      </div>
 
-      {phase === "off" && <div className="crt-off" aria-hidden="true" />}
-
-      {phase === "dark" && (
-        <button type="button" className="safe-off" onClick={() => setPhase("crt")}>
-          <span>Agora você pode desligar o computador com segurança.</span>
-          <small>(ou clique para ligar de novo)</small>
-        </button>
-      )}
+      <div className="net-status" aria-hidden="true">
+        <span className="net-status-text">{status}</span>
+        {phase === "load" && (
+          <span className="net-progress">
+            <span />
+          </span>
+        )}
+        {busy && <span className="net-skip">qualquer tecla pula</span>}
+        <span className="net-modem">
+          <i />
+          <i />
+          {phase === "offline" ? "offline" : "56,6 kbps"}
+        </span>
+      </div>
     </div>
   );
 }
