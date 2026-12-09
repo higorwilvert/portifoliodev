@@ -1,11 +1,18 @@
-import Header from "@/components/header";
-import Hero from "@/components/hero";
-import About from "@/components/about";
-import Projects from "@/components/projects";
-import Skills from "@/components/skills";
-import Experience from "@/components/experience";
-import Contact from "@/components/contact";
-import Footer from "@/components/footer";
+import Backdrop from "@/components/backdrop";
+import BootScreen from "@/components/boot-screen";
+import Player from "@/components/player";
+import {
+  AboutPanel,
+  ExperiencePanel,
+  Footer,
+  FriendsColumn,
+  ProfileHero,
+  ProjectsPanel,
+  ScrapsPanel,
+  Sidebar,
+  Topbar,
+} from "@/components/profile";
+import { FxLayer } from "@/components/widgets";
 
 export default function Home() {
   return (
@@ -13,16 +20,25 @@ export default function Home() {
       <a className="skip-link" href="#main-content">
         Pular para o conteúdo
       </a>
-      <Header />
-      <main id="main-content">
-        <Hero />
-        <About />
-        <Projects />
-        <Skills />
-        <Experience />
-        <Contact />
+      <Backdrop />
+      <Topbar />
+      <main id="main-content" className="page">
+        <ProfileHero />
+        <div className="columns">
+          <Sidebar />
+          <div className="maincol">
+            <AboutPanel />
+            <ProjectsPanel />
+            <ExperiencePanel />
+            <ScrapsPanel />
+          </div>
+          <FriendsColumn />
+        </div>
       </main>
       <Footer />
+      <Player />
+      <FxLayer />
+      <BootScreen />
     </>
   );
 }
