@@ -1,12 +1,11 @@
 import type { Metadata, Viewport } from "next/types";
 import type React from "react";
-import { Gloria_Hallelujah, Nunito, Silkscreen } from "next/font/google";
+import { Gloria_Hallelujah, Silkscreen, Unbounded } from "next/font/google";
 import "./globals.css";
 
-const nunito = Nunito({
+const unbounded = Unbounded({
   subsets: ["latin"],
-  weight: ["800", "900"],
-  variable: "--font-nunito",
+  variable: "--font-unbounded",
   display: "swap",
 });
 
@@ -37,7 +36,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#2e9cf0",
+  themeColor: "#081648",
 };
 
 // Pula a tela de "conectando…" se ela já apareceu nesta sessão (sem piscar).
@@ -49,7 +48,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="pt-BR" className={`${nunito.variable} ${silkscreen.variable} ${gloria.variable}`} suppressHydrationWarning>
+    <html lang="pt-BR" className={`${unbounded.variable} ${silkscreen.variable} ${gloria.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: bootScript }} />
         <noscript>

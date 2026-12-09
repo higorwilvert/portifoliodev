@@ -25,6 +25,25 @@ export function SoundToggle() {
   );
 }
 
+// "online" no topo: clicar derruba a conexão discada e volta pro navegador da abertura
+export function OnlineButton() {
+  return (
+    <button
+      type="button"
+      className="online-pill"
+      aria-label="Desconectar da internet discada"
+      data-sfx="none"
+      onClick={() => window.dispatchEvent(new Event("hw:disconnect"))}
+    >
+      <span className="dot" aria-hidden="true" />
+      <span aria-hidden="true">
+        <span className="online-on">online</span>
+        <span className="online-off">desconectar</span>
+      </span>
+    </button>
+  );
+}
+
 export function NowPlaying() {
   const { playing, index } = useAudio();
   const track = playlist[index];
@@ -45,7 +64,7 @@ export function NudgeButton() {
   return (
     <button
       type="button"
-      className="btn btn-lime"
+      className="btn btn-tang"
       data-sfx="none"
       onClick={() => {
         sfx.nudge();

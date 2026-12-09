@@ -739,17 +739,25 @@ export const sfx = {
     tone({ freq: 1300, slide: 400, t: t + 0.09, dur: 0.02, release: 0.08, gain: 0.08, to: sfxIn, wet: 0.3 });
   },
   // internet discada (~3,2 s): número discado, tom do provedor, handshake e o chiado.
+  // Com `busy`, a primeira ligação dá ocupado (tom de 425 Hz) e ele disca de novo (+2,6 s).
   // Devolve uma função que corta o som (para quando o visitante pula a abertura).
-  modem() {
+  modem(busy = false) {
     const c = ready();
     if (!c) return () => {};
     const bus = c.createGain();
     bus.connect(sfxIn);
-    let t = c.currentTime + 0.05;
     const dtmf = [[852, 1209], [697, 1336], [941, 1336], [770, 1477], [697, 1209], [852, 1477], [770, 1336]];
-    dtmf.forEach(([lo, hi], i) => {
-      for (const freq of [lo, hi]) tone({ freq, t: t + i * 0.105, dur: 0.07, release: 0.01, gain: 0.05, to: bus });
-    });
+    const dial = (t: number) =>
+      dtmf.forEach(([lo, hi], i) => {
+        for (const freq of [lo, hi]) tone({ freq, t: t + i * 0.105, dur: 0.07, release: 0.01, gain: 0.05, to: bus });
+      });
+    let t = c.currentTime + 0.05;
+    dial(t);
+    if (busy) {
+      for (let i = 0; i < 3; i++) tone({ freq: 425, t: t + 0.95 + i * 0.5, dur: 0.25, release: 0.02, gain: 0.07, to: bus });
+      t += 2.6;
+      dial(t);
+    }
     t += 0.85;
     tone({ freq: 2100, t, dur: 0.5, attack: 0.02, release: 0.03, gain: 0.05, to: bus });
     t += 0.58;

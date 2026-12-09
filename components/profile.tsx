@@ -9,7 +9,7 @@ import {
 import { communities, currentRole, experiences, featuredProject, navigation, profileTabs, projects, socialLinks } from "@/lib/portfolio";
 import Guestbook from "./guestbook";
 import { Aquarium, PostIt } from "./toys";
-import { NowPlaying, NudgeButton, ProfileTabs, SoundToggle, VisitCounter } from "./widgets";
+import { NowPlaying, NudgeButton, OnlineButton, ProfileTabs, SoundToggle, VisitCounter } from "./widgets";
 
 type Icon = ComponentType<{ className?: string; "aria-hidden"?: boolean; color?: string }>;
 
@@ -88,9 +88,7 @@ export function Topbar() {
           ))}
         </nav>
         <div className="topbar-right">
-          <span className="online-pill">
-            <span className="dot" aria-hidden="true" /> online
-          </span>
+          <OnlineButton />
           <SoundToggle />
         </div>
       </div>
@@ -126,7 +124,7 @@ export function ProfileHero() {
             <FolderHeart size={17} aria-hidden="true" />
             ver projetos
           </a>
-          <a href="#recados" className="btn btn-glass">
+          <a href="#recados" className="btn">
             <MessageSquareText size={17} aria-hidden="true" />
             deixar um recado
           </a>
@@ -196,10 +194,10 @@ export function Sidebar() {
           ))}
         </ul>
         <div className="side-links">
-          <a href={socialLinks.github} target="_blank" rel="noopener noreferrer" className="btn btn-glass btn-sm">
+          <a href={socialLinks.github} target="_blank" rel="noopener noreferrer" className="btn btn-sm">
             <Github size={15} aria-hidden="true" /> GitHub
           </a>
-          <a href={socialLinks.linkedin} target="_blank" rel="noopener noreferrer" className="btn btn-glass btn-sm">
+          <a href={socialLinks.linkedin} target="_blank" rel="noopener noreferrer" className="btn btn-sm">
             <Linkedin size={15} aria-hidden="true" /> LinkedIn
           </a>
         </div>
@@ -369,7 +367,7 @@ export function ScrapsPanel() {
           <li key={label}>
             <a
               href={href}
-              className="btn btn-glass btn-sm"
+              className="btn btn-sm"
               target={href.startsWith("https") ? "_blank" : undefined}
               rel={href.startsWith("https") ? "noopener noreferrer" : undefined}
             >
@@ -421,7 +419,7 @@ export function Footer() {
     { top: "melhor em", bottom: "1024×768", tone: "aqua" },
     { top: "powered by", bottom: "CAFÉ", tone: "brown" },
     { top: "zero", bottom: "TABELAS", tone: "green" },
-    { top: "web", bottom: "2.0", tone: "pink" },
+    { top: "à prova do", bottom: "BUG 2000", tone: "tang" },
   ];
   return (
     <footer className="footer">
