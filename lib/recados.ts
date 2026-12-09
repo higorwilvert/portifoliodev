@@ -19,8 +19,8 @@ export type Recado = {
   created_at: string;
 };
 
-const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/$/, "");
-const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+const url = process.env.NEXT_SUPABASE_URL?.replace(/\/$/, "");
+const key = process.env.NEXT_SUPABASE_ANON_KEY;
 export const recadosOn = Boolean(url && key);
 
 function headers(extra: Record<string, string> = {}) {
