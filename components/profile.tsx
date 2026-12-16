@@ -7,6 +7,7 @@ import {
   SiNodedotjs, SiPostgresql, SiPrisma, SiQt, SiReact, SiSwift, SiTailwindcss, SiTypescript,
 } from "react-icons/si";
 import { communities, currentRole, experiences, featuredProject, navigation, profileTabs, projects, socialLinks } from "@/lib/portfolio";
+import { RoomButton } from "./room";
 import Guestbook from "./guestbook";
 import { Aquarium, PostIt } from "./toys";
 import { NowPlaying, NudgeButton, OnlineButton, ProfileTabs, SoundToggle, VisitCounter } from "./widgets";
@@ -88,6 +89,7 @@ export function Topbar() {
           ))}
         </nav>
         <div className="topbar-right">
+          <RoomButton />
           <OnlineButton />
           <SoundToggle />
         </div>

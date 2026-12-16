@@ -15,8 +15,8 @@ export type Track = { title: string; artist: string; src?: string; song?: Song }
 
 /* ───────────── estado (store externo para o React) ───────────── */
 
-type State = { sound: boolean; playing: boolean; index: number; volume: number };
-let state: State = { sound: false, playing: false, index: 0, volume: 0.7 };
+type State = { sound: boolean; playing: boolean; index: number; volume: number; repeat: boolean; radio: boolean };
+let state: State = { sound: false, playing: false, index: 0, volume: 0.7, repeat: false, radio: false };
 const listeners = new Set<() => void>();
 const set = (patch: Partial<State>) => {
   state = { ...state, ...patch };
@@ -35,6 +35,10 @@ export const audioState = snapshot;
 let ctx: AudioContext | undefined;
 let master: GainNode;
 let musicIn: GainNode;
+let output: GainNode;
+let lowpass: BiquadFilterNode;
+let highpass: BiquadFilterNode;
+let wetInput: GainNode;
 let sfxIn: GainNode;
 let reverbIn: GainNode;
 let analyser: AnalyserNode;
@@ -57,9 +61,14 @@ function audio() {
     analyser.smoothingTimeConstant = 0.72;
     analyser.connect(master);
 
-    musicIn = c.createGain();
-    musicIn.gain.value = state.volume;
-    musicIn.connect(analyser);
+    output = c.createGain();
+    output.gain.value = state.volume;
+    lowpass = c.createBiquadFilter();
+    lowpass.frequency.value = state.radio ? 3300 : 20000;
+    highpass = c.createBiquadFilter();
+    highpass.type = "highpass";
+    highpass.frequency.value = state.radio ? 420 : 10;
+    output.connect(highpass).connect(lowpass).connect(analyser);
     sfxIn = c.createGain();
     sfxIn.gain.value = 0.55;
     sfxIn.connect(master);
@@ -74,7 +83,7 @@ function audio() {
     const reverb = c.createConvolver();
     reverb.buffer = ir;
     reverbIn = c.createGain();
-    reverbIn.connect(reverb).connect(musicIn);
+    reverbIn.connect(reverb).connect(output);
 
     noise = c.createBuffer(1, c.sampleRate, c.sampleRate);
     const n = noise.getChannelData(0);
@@ -96,7 +105,7 @@ function send(node: AudioNode, to: AudioNode, wet: number) {
   if (wet > 0) {
     const g = ctx!.createGain();
     g.gain.value = wet;
-    node.connect(g).connect(reverbIn);
+    node.connect(g).connect(to === musicIn ? wetInput : reverbIn);
   }
 }
 
@@ -552,7 +561,99 @@ const ring: Song = (() => {
   };
 })();
 
+// Synthpop noturno com arpejo e eco em colcheia pontuada.
+const neon: Song = (() => {
+  const chords = [
+    [50, 57, 60, 65, 69],
+    [46, 53, 57, 62, 65],
+    [41, 48, 55, 57, 64],
+    [48, 55, 58, 62, 67],
+  ];
+  const melody = [
+    [81, 77, 76, 74, 72],
+    [74, 77, 81, 84, 81],
+    [79, 77, 76, 72, 69],
+    [72, 74, 76, 79, 76],
+  ];
+  return {
+    bpm: 112,
+    bars: 48,
+    play(bar, step, t, sd) {
+      const i = bar % 4,
+        chord = chords[i];
+      const beat = bar < 20 || (bar >= 24 && bar < 44);
+      if (step === 0) {
+        for (const n of chord.slice(1))
+          for (const detune of [-9, 9])
+            tone({
+              freq: mtof(n),
+              t,
+              dur: 13 * sd,
+              type: "sawtooth",
+              gain: 0.021,
+              detune,
+              attack: 0.14,
+              release: 0.62,
+              cutoff: 950,
+              cutoffEnd: 420,
+              wet: 0.45,
+            });
+      }
+      if ([0, 3, 6, 8, 10, 14].includes(step))
+        tone({ freq: mtof(chord[0] - (step === 10 ? 0 : 12)), t, dur: sd * 1.55, type: "triangle", gain: 0.23, release: 0.12 });
+      if (step % 2 === 0) {
+        const n = chord[[1, 3, 4, 2, 3, 1, 4, 3][step / 2]] + 12;
+        fm(mtof(n), t, { ratio: 2, index: 0.55, dur: 0.65, gain: step % 4 ? 0.044 : 0.029, wet: 0.45 });
+        if (beat) hat(t, 0.035, step === 14);
+      }
+      if (beat && [0, 6, 8].includes(step)) kick(t, 0.61);
+      if (beat && (step === 4 || step === 12)) snare(t, 0.21, 0.33);
+      const pos = [0, 3, 7, 10, 14].indexOf(step);
+      if (pos >= 0 && bar % 8 < 6 && bar < 44) {
+        const n = mtof(melody[i][pos]);
+        tone({ freq: n, t, dur: sd * 1.5, type: "pulse", gain: 0.046, cutoff: 2250, cutoffEnd: 900, release: 0.21, wet: 0.37 });
+        tone({ freq: n, t: t + sd * 3, dur: sd, type: "triangle", gain: 0.034, release: 0.16 });
+      }
+    },
+  };
+})();
+
+// Lo-fi de fim de tarde, com acordes de piano elétrico e baixo sincopado.
+const sunset: Song = (() => {
+  const chords = [
+    [55, 59, 62, 69],
+    [54, 57, 61, 64],
+    [52, 55, 59, 62],
+    [52, 56, 59, 65],
+  ];
+  const bass = [43, 42, 40, 45];
+  return {
+    bpm: 78,
+    bars: 32,
+    swing: 0.23,
+    play(bar, step, t, sd) {
+      const i = bar % 4;
+      if ([0, 7, 10].includes(step))
+        chords[i].forEach((note, j) => fm(mtof(note), t + j * 0.018, { ratio: 1, index: 0.85, dur: step ? 1.04 : 2.9, gain: 0.072, wet: 0.25 }));
+      if ([0, 6, 9, 14].includes(step))
+        tone({ freq: mtof(bass[i] + (step === 9 ? 7 : 0)), t, dur: sd * (step ? 1.3 : 4), gain: 0.21, type: "triangle", cutoff: 330, release: 0.22 });
+      if (bar % 8 < 7) {
+        if (step === 0 || step === 9 || (step === 6 && i % 2)) kick(t, 0.55);
+        if (step === 4 || step === 12) snare(t + 0.018, 0.17, 0.19);
+        if (step % 2 === 0 || step === 7) hat(t, 0.018 + 0.019 * hash(bar * 16 + step));
+      }
+      const melodyStep = [2, 5, 8, 11, 15].indexOf(step);
+      if ((bar % 8 < 4 || bar >= 16) && melodyStep >= 0) {
+        const n = chords[i][[3, 2, 1, 2, 0][melodyStep]] + 12;
+        fm(mtof(n), t, { ratio: 3, index: 0.58, dur: 1.46, gain: 0.055, wet: 0.52 });
+      }
+    },
+  };
+})();
+
 export const playlist: Track[] = [
+  { title: "Neon na Discada", artist: "HW Synth Club", song: neon },
+  { title: "Pôr do Sol em SC", artist: "Wilvert Lo-Fi", song: sunset },
   { title: "Eurodance 2004 (Radio Edit)", artist: "DJ Wilvert", song: euro },
   { title: "Aero Dreams", artist: "Bolhas de Sabão", song: aero },
   { title: "LAN House às 3 da Manhã", artist: "8-bit Wilvert", song: chip },
@@ -561,6 +662,8 @@ export const playlist: Track[] = [
   { title: "Bossa no Lounge do Shopping", artist: "Wilvert Trio", song: bossa },
   { title: "Toque Polifônico 40 Vozes", artist: "Celular Flip", song: ring },
 ];
+
+export const playChiptune = () => play(playlist.findIndex(track => track.song === chip));
 
 /* ───────────── sequenciador ───────────── */
 
@@ -579,7 +682,11 @@ function tick() {
   // abas em segundo plano têm timers lentos: agenda mais à frente
   const ahead = document.hidden ? 1.2 : 0.15;
   while (nextTime < ctx.currentTime + ahead) {
-    if (stepIdx >= song.bars * 16) return next();
+    if (stepIdx >= song.bars * 16) {
+      if (ctx.currentTime >= nextTime) ended();
+      return;
+    }
+    if (nextTime < ctx.currentTime - sd) nextTime = ctx.currentTime;
     const bar = Math.floor(stepIdx / 16);
     const step = stepIdx % 16;
     song.play(bar, step, nextTime + (step % 2 ? sd * (song.swing ?? 0) : 0), sd);
@@ -588,7 +695,22 @@ function tick() {
   }
 }
 
+function ended() {
+  if (!state.repeat) return next();
+  stepIdx = 0;
+  if (el) el.currentTime = 0;
+  startEngine();
+}
+
 function stopEngine() {
+  if (ctx && timer) {
+    // Cada execução tem sua própria saída. Silencia inclusive as notas já agendadas.
+    const t = ctx.currentTime;
+    for (const bus of [musicIn, wetInput]) {
+      bus.gain.setTargetAtTime(0, t, 0.006);
+      window.setTimeout(() => bus.disconnect(), 60);
+    }
+  }
   window.clearInterval(timer);
   timer = undefined;
   el?.pause();
@@ -601,8 +723,8 @@ function startEngine() {
   if (track.src) {
     if (!el) {
       el = new Audio();
-      el.addEventListener("ended", next);
-      c.createMediaElementSource(el).connect(musicIn);
+      el.addEventListener("ended", ended);
+      c.createMediaElementSource(el).connect(output);
     }
     if (el.dataset.src !== track.src) {
       el.src = track.src;
@@ -611,7 +733,11 @@ function startEngine() {
     void el.play();
     return;
   }
-  nextTime = c.currentTime + 0.05;
+  musicIn = c.createGain();
+  musicIn.connect(output);
+  wetInput = c.createGain();
+  wetInput.connect(reverbIn);
+  nextTime = c.currentTime + 0.035;
   tick();
   timer = window.setInterval(tick, 25);
 }
@@ -624,7 +750,7 @@ export function setSound(on: boolean) {
     master.gain.value = 1;
   } else {
     if (ctx) master.gain.value = 0;
-    stopEngine();
+    pause();
   }
   set({ sound: on, playing: on && state.playing });
 }
@@ -640,6 +766,8 @@ export function play(index = state.index) {
 }
 
 export function pause() {
+  const song = current().song;
+  if (timer && song) stepIdx = Math.floor(getTime().elapsed / stepDur(song));
   stopEngine();
   set({ playing: false });
 }
@@ -666,16 +794,27 @@ export function prev() {
   else set({ index: i });
 }
 
+export const toggleRepeat = () => set({repeat: !state.repeat});
+
+export function toggleRadio() {
+  const radio = !state.radio;
+  if (ctx) {
+    lowpass.frequency.setTargetAtTime(radio ? 3300 : 20000, ctx.currentTime, 0.03);
+    highpass.frequency.setTargetAtTime(radio ? 420 : 10, ctx.currentTime, 0.03);
+  }
+  set({radio});
+}
+
 export function setVolume(v: number) {
-  if (ctx) musicIn.gain.setTargetAtTime(v, ctx.currentTime, 0.02);
+  if (ctx) output.gain.setTargetAtTime(v, ctx.currentTime, 0.02);
   set({ volume: v });
 }
 
 export function seek(fraction: number) {
   const track = current();
   if (track.song) {
-    stepIdx = Math.floor(fraction * track.song.bars * 16);
-    if (ctx) nextTime = ctx.currentTime + 0.03;
+    stepIdx = Math.min(track.song.bars * 16 - 1, Math.floor(fraction * track.song.bars * 16));
+    if (state.playing) startEngine();
   } else if (el?.duration) el.currentTime = fraction * el.duration;
 }
 
@@ -696,6 +835,14 @@ export const getAnalyser = () => (ctx ? analyser : undefined);
 const ready = () => (state.sound ? audio() : undefined);
 
 export const sfx = {
+  snap(assemble: boolean) {
+    const c = ready();
+    if (!c) return;
+    const t = c.currentTime;
+    const notes = assemble ? [64, 71, 76] : [76, 71, 64];
+    notes.forEach((n, i) => fm(mtof(n), t + i * 0.055, {ratio: 2, index: 1.2, dur: 0.32, gain: 0.08, wet: 0, to: sfxIn}));
+    hiss(t, {dur: 0.07, gain: 0.08, type: "bandpass", freq: 1500, to: sfxIn});
+  },
   click() {
     const c = ready();
     if (!c) return;

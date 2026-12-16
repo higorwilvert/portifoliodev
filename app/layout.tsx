@@ -39,9 +39,6 @@ export const viewport: Viewport = {
   themeColor: "#081648",
 };
 
-// Pula a tela de "conectando…" se ela já apareceu nesta sessão (sem piscar).
-const bootScript = `try{if(sessionStorage.getItem("hw-booted"))document.documentElement.dataset.booted="1"}catch(e){}`;
-
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -50,9 +47,8 @@ export default function RootLayout({
   return (
     <html lang="pt-BR" className={`${unbounded.variable} ${silkscreen.variable} ${gloria.variable}`} suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: bootScript }} />
         <noscript>
-          <style>{`.boot{display:none}html{overflow:auto}.wordmark-text>span{animation:none!important}`}</style>
+          <style>{`.boot,.room,.room-back{display:none!important}#workstation{display:block!important}html{overflow:auto!important}.wordmark-text>span{animation:none!important}`}</style>
         </noscript>
       </head>
       <body>{children}</body>

@@ -1,9 +1,9 @@
 "use client";
 
 import * as Tabs from "@radix-ui/react-tabs";
-import { Music2, Volume2, VolumeX, X, Zap } from "lucide-react";
+import { ListMusic, Pause, Play, SkipForward, Volume2, VolumeX, X, Zap } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
-import { audioState, play, playlist, setSound, sfx, useAudio } from "@/lib/audio";
+import { next, toggle, audioState, playChiptune, playlist, setSound, sfx, useAudio } from "@/lib/audio";
 
 export function SoundToggle() {
   const { sound } = useAudio();
@@ -47,16 +47,25 @@ export function OnlineButton() {
 export function NowPlaying() {
   const { playing, index } = useAudio();
   const track = playlist[index];
-  const text = playing
-    ? `ouvindo agora: ${track.title} · ${track.artist}`
-    : "aperta o play no player e escolhe a trilha sonora desse perfil";
+  const text = `${playing ? "ouvindo agora" : "dar play"} · ${track.title} · ${track.artist}`;
   return (
-    <p className="now-playing" aria-live="polite">
-      <Music2 size={15} aria-hidden="true" />
-      <span className="marquee">
-        <span>{text}</span>
+    <div className="now-playing">
+      <button type="button" onClick={toggle} aria-label={playing ? "Pausar trilha do perfil" : "Tocar trilha do perfil"}>
+        {playing ? <Pause size={15} fill="currentColor" /> : <Play size={15} fill="currentColor" />}
+      </button>
+      <span className="marquee" aria-live="polite">
+        <span key={text}>
+          {text}
+          <i aria-hidden="true"> ✦ {text} ✦ </i>
+        </span>
       </span>
-    </p>
+      <button type="button" aria-label="Abrir playlist do HW Player" onClick={() => window.dispatchEvent(new Event("hw:player"))}>
+        <ListMusic size={16} />
+      </button>
+      <button type="button" onClick={next} aria-label="Avançar trilha do perfil">
+        <SkipForward size={16} />
+      </button>
+    </div>
   );
 }
 
@@ -161,7 +170,7 @@ export function FxLayer() {
       if (typed.join() !== KONAMI.join()) return;
       typed = [];
       sfx.tada();
-      if (audioState().sound) play(2);
+      if (audioState().sound) playChiptune();
       setSecret(true);
       if (!calm)
         for (let i = 0; i < 70; i++)

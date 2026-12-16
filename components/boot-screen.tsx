@@ -1,9 +1,10 @@
 "use client";
 
+import { RoomButton } from "./room";
 import { ArrowLeft, ArrowRight, Check, Github, Globe, Home, Phone, RotateCw, Star, Volume2, VolumeX, X } from "lucide-react";
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
-import { pause, play, setSound, sfx } from "@/lib/audio";
+import { stop, play, setSound, sfx } from "@/lib/audio";
 import { socialLinks } from "@/lib/portfolio";
 
 // Abertura: um navegador de 2001 sem internet. O visitante conecta na discada,
@@ -64,23 +65,24 @@ export default function BootScreen() {
   const stopModem = useRef(() => {});
 
   useEffect(() => {
-    if (document.documentElement.dataset.booted) setPhase("gone");
     setHost(location.host);
   }, []);
 
-  // ao abrir (ou ao cair a conexão), o foco vai para a primeira decisão
   useEffect(() => {
-    if (phase === "offline") (allowBtn.current ?? connectBtn.current)?.focus();
+    const profile = document.getElementById("profile-window")!;
+    profile.inert = phase !== "gone" && phase !== "f11";
+    if (phase === "offline") (allowBtn.current ?? connectBtn.current)?.focus({ preventScroll: true });
+    return () => {
+      profile.inert = false;
+    };
   }, [phase]);
 
   // o "online" do topo derruba a conexão e traz o navegador de volta
   useEffect(() => {
     const drop = () => {
       stopModem.current();
-      pause();
-      try {
-        sessionStorage.removeItem("hw-booted");
-      } catch {}
+      stop();
+      setSound(false);
       const root = document.documentElement;
       delete root.dataset.booted;
       delete root.dataset.net;
@@ -92,7 +94,22 @@ export default function BootScreen() {
       setPhase("offline");
     };
     window.addEventListener("hw:disconnect", drop);
-    return () => window.removeEventListener("hw:disconnect", drop);
+    const leave = () => {
+      const root = document.documentElement;
+      if (root.dataset.booted) return;
+      stopModem.current();
+      delete root.dataset.net;
+      setSound(false);
+      setAsk(true);
+      setWithSound(false);
+      setTarget("");
+      setPhase("offline");
+    };
+    window.addEventListener("hw:room", leave);
+    return () => {
+      window.removeEventListener("hw:disconnect", drop);
+      window.removeEventListener("hw:room", leave);
+    };
   }, []);
 
   // linha do tempo depois do "Conectar"
@@ -121,7 +138,7 @@ export default function BootScreen() {
         window.dispatchEvent(new Event("hw:entered"));
         if (withSound) play(0);
         if (target) document.getElementById(target)?.scrollIntoView();
-        setPhase("f11");
+        setPhase(matchMedia("(pointer: fine) and (min-width: 761px)").matches ? "f11" : "gone");
       });
     }
     if (phase === "f11") at(F11_MS, () => setPhase("gone"));
@@ -131,7 +148,10 @@ export default function BootScreen() {
   // qualquer tecla ou clique pula o carregamento
   useEffect(() => {
     if (phase !== "dial" && phase !== "load") return;
-    const skip = () => setPhase("full");
+    const skip = (event: Event) => {
+      if (event instanceof KeyboardEvent && event.key === "Tab") return;
+      if (!(event.target instanceof Element && event.target.closest(".room-back"))) setPhase("full");
+    };
     window.addEventListener("keydown", skip);
     window.addEventListener("pointerdown", skip);
     return () => {
@@ -149,9 +169,6 @@ export default function BootScreen() {
   }
 
   function connect(section = "") {
-    try {
-      sessionStorage.setItem("hw-booted", "1");
-    } catch {}
     setSound(withSound);
     setTarget(section);
     setAsk(false);
@@ -182,11 +199,12 @@ export default function BootScreen() {
   return (
     <div className={`boot is-${phase}`} role="dialog" aria-modal="true" aria-label="Navegador conectando ao perfil">
       <div className="net-top">
-        <div className="net-tabs" aria-hidden="true">
+        <div className="net-tabs">
           <div className="net-tab">
             {loading ? <span className="net-spin" /> : <Orb size={16} />}
             <span>{phase === "offline" ? "Sem conexão" : phase === "dial" ? "Conectando…" : "Higor Wilvert | perfil"}</span>
           </div>
+          <RoomButton />
         </div>
         <div className="net-bar" aria-hidden="true">
           <span className="net-btn net-btn-back">

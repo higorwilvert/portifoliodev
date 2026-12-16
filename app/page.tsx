@@ -1,3 +1,4 @@
+import Room from "@/components/room";
 import Backdrop from "@/components/backdrop";
 import BootScreen from "@/components/boot-screen";
 import Player from "@/components/player";
@@ -17,30 +18,32 @@ import { FxLayer } from "@/components/widgets";
 
 export default function Home() {
   return (
-    <>
-      <a className="skip-link" href="#main-content">
-        Pular para o conteúdo
-      </a>
-      <Backdrop />
-      <Topbar />
-      <main id="main-content" className="page">
-        <ProfileHero />
-        <div className="columns">
-          <Sidebar />
-          <div className="maincol">
-            <AboutPanel />
-            <ProjectsPanel />
-            <ExperiencePanel />
-            <ScrapsPanel />
+    <Room>
+      <div id="profile-window">
+        <a className="skip-link" href="#main-content">
+          Pular para o conteúdo
+        </a>
+        <Backdrop />
+        <Topbar />
+        <main id="main-content" className="page">
+          <ProfileHero />
+          <div className="columns">
+            <Sidebar />
+            <div className="maincol">
+              <AboutPanel />
+              <ProjectsPanel />
+              <ExperiencePanel />
+              <ScrapsPanel />
+            </div>
+            <FriendsColumn />
           </div>
-          <FriendsColumn />
-        </div>
-      </main>
-      <Footer />
-      <Player />
-      <FxLayer />
-      <Screensaver />
+        </main>
+        <Footer />
+        <Player />
+        <FxLayer />
+        <Screensaver />
+      </div>
       <BootScreen />
-    </>
+    </Room>
   );
 }

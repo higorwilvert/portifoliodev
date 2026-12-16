@@ -1,15 +1,32 @@
 "use client";
 
-import { ListMusic, Minus, Pause, Play, SkipBack, SkipForward, Square } from "lucide-react";
+import { ListMusic, Radio, Repeat1, Minus, Pause, Play, SkipBack, SkipForward, Square } from "lucide-react";
 import { type PointerEvent, useEffect, useRef, useState } from "react";
-import { getAnalyser, getTime, next, pause, play, playlist, prev, seek, setVolume, stop, toggle, useAudio } from "@/lib/audio";
+import {
+  getAnalyser,
+  getTime,
+  next,
+  pause,
+  play,
+  playlist,
+  prev,
+  seek,
+  setVolume,
+  stop,
+  toggle,
+  toggleRadio,
+  toggleRepeat,
+  useAudio,
+} from "@/lib/audio";
 
 const fmt = (s: number) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
 export default function Player() {
-  const { playing, index, volume } = useAudio();
+  const { playing, index, volume, radio, repeat } = useAudio();
   const [mini, setMini] = useState(false);
   const [list, setList] = useState(false);
+  const [wave, setWave] = useState(false);
+  const [revision, refresh] = useState(0);
   const shell = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const clock = useRef<HTMLSpanElement>(null);
@@ -18,8 +35,44 @@ export default function Player() {
   const track = playlist[index];
 
   useEffect(() => {
-    if (window.matchMedia("(max-width: 760px)").matches) setMini(true);
+    const small = window.matchMedia("(max-width: 1100px), (max-height: 680px)");
+    const resize = () => {
+      if (small.matches) setMini(true);
+      shell.current?.removeAttribute("style");
+    };
+    const open = () => {
+      setMini(false);
+      setList(true);
+    };
+    resize();
+    small.addEventListener("change", resize);
+    window.addEventListener("hw:player", open);
+    return () => {
+      small.removeEventListener("change", resize);
+      window.removeEventListener("hw:player", open);
+    };
   }, []);
+
+  useEffect(() => {
+    const el = shell.current;
+    if (!el) return;
+    const clamp = () => {
+      if (!el.style.top) return;
+      if (window.innerWidth <= 760) return el.removeAttribute("style");
+      el.style.top = Math.max(8, Math.min(el.offsetTop, innerHeight - el.offsetHeight - 8)) + "px";
+      el.style.left = Math.max(8, Math.min(el.offsetLeft, innerWidth - el.offsetWidth - 8)) + "px";
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMini(true);
+    };
+    clamp();
+    window.addEventListener("resize", clamp);
+    window.addEventListener("keydown", escape);
+    return () => {
+      window.removeEventListener("resize", clamp);
+      window.removeEventListener("keydown", escape);
+    };
+  }, [mini, list]);
 
   // um único loop de animação desenha o espectro e atualiza o relógio
   useEffect(() => {
@@ -30,37 +83,55 @@ export default function Player() {
     const levels = new Float32Array(bins);
     const peaks = new Float32Array(bins);
     let data: Uint8Array<ArrayBuffer> | undefined;
-    let raf = 0;
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let timer = 0;
     const draw = () => {
+      if (playing && (document.hidden || cv.closest("[inert]"))) {
+        timer = window.setTimeout(draw, 500);
+        return;
+      }
       const an = getAnalyser();
       if (an && !data) data = new Uint8Array(an.frequencyBinCount);
-      if (an && data) an.getByteFrequencyData(data);
+      if (an && data && playing && !calm.matches) {
+        if (wave) an.getByteTimeDomainData(data);
+        else an.getByteFrequencyData(data);
+      }
       const w = cv.width;
       const h = cv.height;
       g.clearRect(0, 0, w, h);
       const bw = w / bins;
-      for (let i = 0; i < bins; i++) {
-        const v = data && playing ? data[Math.floor(Math.pow(i / bins, 1.4) * 40) + 1] / 255 : 0;
-        levels[i] = Math.max(v, levels[i] * 0.86);
-        peaks[i] = Math.max(levels[i], peaks[i] - 0.012);
-        const bh = Math.round(levels[i] * (h - 3));
-        for (let y = 0; y < bh; y += 3) {
-          const k = y / h;
-          g.fillStyle = k > 0.75 ? "#ff5d5d" : k > 0.5 ? "#ffe25d" : "#5dffa0";
-          g.fillRect(i * bw + 1, h - y - 2, bw - 2, 2);
+      if (wave) {
+        g.beginPath();
+        g.strokeStyle = "#79ffbf";
+        g.lineWidth = 2;
+        for (let i = 0; i < 64; i++) {
+          const sample = data && playing && !calm.matches ? data[i] : 128;
+          g.lineTo((i * w) / 63, h / 2 + (sample - 128) * 0.21);
         }
-        g.fillStyle = "#d9fff0";
-        g.fillRect(i * bw + 1, h - Math.round(peaks[i] * (h - 3)) - 3, bw - 2, 1);
+        g.stroke();
+      } else {
+        for (let i = 0; i < bins; i++) {
+          const v = data && playing && !calm.matches ? data[Math.floor(Math.pow(i / bins, 1.4) * 40) + 1] / 255 : 0;
+          levels[i] = Math.max(v, levels[i] * 0.86);
+          peaks[i] = Math.max(levels[i], peaks[i] - 0.012);
+          const bh = Math.round(levels[i] * (h - 3));
+          for (let y = 0; y < bh; y += 3) {
+            const k = y / h;
+            g.fillStyle = k > 0.75 ? "#ff5d5d" : k > 0.5 ? "#ffe25d" : "#5dffa0";
+            g.fillRect(i * bw + 1, h - y - 2, bw - 2, 2);
+          }
+          g.fillStyle = "#d9fff0";
+          g.fillRect(i * bw + 1, h - Math.round(peaks[i] * (h - 3)) - 3, bw - 2, 1);
+        }
       }
       const { elapsed, duration } = getTime();
       if (clock.current) clock.current.textContent = fmt(elapsed);
-      if (bar.current && document.activeElement !== bar.current)
-        bar.current.value = String(duration ? Math.min(1000, (elapsed / duration) * 1000) : 0);
-      raf = requestAnimationFrame(draw);
+      if (bar.current) bar.current.value = String(duration ? Math.min(1000, (elapsed / duration) * 1000) : 0);
+      if (playing) timer = window.setTimeout(draw, calm.matches ? 500 : 33);
     };
-    raf = requestAnimationFrame(draw);
-    return () => cancelAnimationFrame(raf);
-  }, [mini, playing]);
+    draw();
+    return () => window.clearTimeout(timer);
+  }, [mini, playing, wave, index, revision]);
 
   function onDown(e: PointerEvent<HTMLDivElement>) {
     if ((e.target as HTMLElement).closest("button") || window.innerWidth <= 760) return;
@@ -82,7 +153,12 @@ export default function Player() {
 
   if (mini)
     return (
-      <button type="button" className={`player-mini ${playing ? "is-playing" : ""}`} onClick={() => setMini(false)} aria-label="Abrir o player de música">
+      <button
+        type="button"
+        className={`player-mini ${playing ? "is-playing" : ""}`}
+        onClick={() => setMini(false)}
+        aria-label="Abrir o player de música"
+      >
         <span className="disc" aria-hidden="true" />
         <span className="player-mini-text">
           <strong>{playing ? "tocando" : "hw player"}</strong>
@@ -98,6 +174,19 @@ export default function Player() {
           <span className="disc small" aria-hidden="true" />
           HW Player
         </span>
+        <button
+          type="button"
+          className="player-chrome radio"
+          title="Efeito de rádio"
+          aria-label="Efeito de rádio"
+          aria-pressed={radio}
+          onClick={toggleRadio}
+        >
+          <Radio size={14} /> FM
+        </button>
+        <button type="button" className="player-chrome" title="Repetir faixa" aria-label="Repetir faixa" aria-pressed={repeat} onClick={toggleRepeat}>
+          <Repeat1 size={15} />
+        </button>
         <button type="button" className="player-chrome" aria-label="Minimizar o player" onClick={() => setMini(true)}>
           <Minus size={13} aria-hidden="true" />
         </button>
@@ -111,17 +200,33 @@ export default function Player() {
           <span ref={clock} className="lcd-clock">
             00:00
           </span>
-          <canvas ref={canvas} width={162} height={34} className="lcd-spectrum" aria-hidden="true" />
+          <button
+            type="button"
+            className="visualizer"
+            aria-label="Mostrar forma de onda"
+            aria-pressed={wave}
+            title="Alternar visualização"
+            onClick={() => setWave(!wave)}
+          >
+            <canvas ref={canvas} width={162} height={34} className="lcd-spectrum" aria-hidden="true" />
+          </button>
         </div>
         <div className="lcd-marquee" aria-live="polite">
           <span key={index}>
-            {index + 1}. {track.artist} – {track.title} *** {index + 1}. {track.artist} – {track.title} ***
+            {track.title} – {track.artist}{" "}
+            <i aria-hidden="true">
+              {" "}
+              *** {track.title} – {track.artist} ***{" "}
+            </i>
           </span>
         </div>
         <div className="lcd-meta" aria-hidden="true">
-          <span>128 kbps</span>
-          <span>44 kHz</span>
-          <span className={playing ? "on" : ""}>stereo</span>
+          <span>
+            faixa {index + 1}/{playlist.length}
+          </span>
+          {track.song && <span>{track.song.bpm} bpm</span>}
+          <span className={radio ? "on" : ""}>{radio ? "rádio" : "stereo"}</span>
+          {track.song && <span>{fmt((track.song.bars * 240) / track.song.bpm)}</span>}
         </div>
       </div>
 
@@ -133,7 +238,10 @@ export default function Player() {
         max={1000}
         defaultValue={0}
         aria-label="Posição da música"
-        onChange={(e) => seek(Number(e.target.value) / 1000)}
+        onChange={(e) => {
+          seek(Number(e.target.value) / 1000);
+          if (!playing) refresh((v) => v + 1);
+        }}
       />
 
       <div className="player-controls">
@@ -146,7 +254,15 @@ export default function Player() {
         <button type="button" className="ctl" aria-label="Próxima música" onClick={next}>
           <SkipForward size={15} aria-hidden="true" />
         </button>
-        <button type="button" className="ctl" aria-label="Parar" onClick={stop}>
+        <button
+          type="button"
+          className="ctl"
+          aria-label="Parar"
+          onClick={() => {
+            stop();
+            refresh((v) => v + 1);
+          }}
+        >
           <Square size={12} aria-hidden="true" />
         </button>
         <input
@@ -159,7 +275,13 @@ export default function Player() {
           aria-label="Volume"
           onChange={(e) => setVolume(Number(e.target.value))}
         />
-        <button type="button" className={`ctl ${list ? "is-on" : ""}`} aria-label="Mostrar playlist" aria-expanded={list} onClick={() => setList(!list)}>
+        <button
+          type="button"
+          className={`ctl ${list ? "is-on" : ""}`}
+          aria-label="Mostrar playlist"
+          aria-expanded={list}
+          onClick={() => setList(!list)}
+        >
           <ListMusic size={15} aria-hidden="true" />
         </button>
       </div>
@@ -168,7 +290,12 @@ export default function Player() {
         <ol className="playlist">
           {playlist.map((t, i) => (
             <li key={t.title}>
-              <button type="button" className={i === index ? "is-current" : ""} aria-current={i === index} onClick={() => (i === index && playing ? pause() : play(i))}>
+              <button
+                type="button"
+                className={i === index ? "is-current" : ""}
+                aria-current={i === index}
+                onClick={() => (i === index && playing ? pause() : play(i))}
+              >
                 <span>{i + 1}.</span>
                 <span>
                   {t.artist} – {t.title}

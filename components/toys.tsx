@@ -117,7 +117,7 @@ export function Screensaver() {
     const arm = () => {
       window.clearTimeout(timer);
       timer = window.setTimeout(() => {
-        if (document.documentElement.dataset.booted && !document.hidden) setOn(true);
+        if (document.documentElement.dataset.booted && !document.hidden && !document.querySelector(".room")) setOn(true);
       }, IDLE_MS);
     };
     const wake = () => {
