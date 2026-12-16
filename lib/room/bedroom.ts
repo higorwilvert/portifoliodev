@@ -87,7 +87,7 @@ function gallery(root: Parent) {
   }
   box(g, "#65412b", 0, 2.237, 0.125, 2.35, 0.062, 0.254);
   for (let i = 0; i < 13; i++) {
-    const book = group(g, -1.03 + i * 0.059, 2.382, 0.11);
+    const book = group(g, -1.03 + i * 0.059 + (i >= 11 ? 0.025 : 0), 2.407, 0.11);
     book.rotation.z = i >= 11 ? -0.16 : 0;
     box(book, [red, navy, cream, black, gold][i % 5], 0, 0, 0, 0.054, 0.277, 0.185);
     box(book, brass, 0, 0.084, 0.093, 0.048, 0.012, 0.004);
@@ -183,24 +183,27 @@ function flags(root: Parent, uno: HTMLImageElement) {
     grain(c, 34);
   });
   panel(album, paper(jacket), 0, 0, 0.011, 0.318, 0.318);
+  // As lâmpadas terminam nos cantos da prateleira, longe da persiana.
   const points: Point[] = [
-    [-2.2, 2.32, 0.78],
-    [-1.71, 2.08, -0.48],
-    [-1.21, 2.18, -0.51],
-    [-0.96, 2.29, -0.45],
+    [-2.192, 2.286, -0.255],
+    [-1.843, 2.075, -0.452],
+    [-1.486, 2.064, -0.496],
+    [-1.175, 2.229, -0.436],
   ];
   const other: Point[] = [
-    [0.99, 2.3, -0.44],
-    [1.63, 2.09, -0.49],
-    [2.16, 2.32, 0.84],
+    [1.175, 2.229, -0.436],
+    [1.694, 2.064, -0.498],
+    [2.075, 2.146, -0.253],
+    [2.192, 2.31, 0.526],
   ];
   for (const pts of [points, other]) {
     pipe(root, black, 0.004, pts);
     const curve = new T.CatmullRomCurve3(pts.map((pt) => new T.Vector3(...pt)));
     const glow = softSpot("#ff9236", 0.7, true);
     const bulb = luminous("#ffe1a5");
-    for (let i = 1; i < 17; i++) {
-      const a = curve.getPoint(i / 17);
+    const count = Math.round(curve.getLength() / 0.113);
+    for (let i = 1; i < count; i++) {
+      const a = curve.getPointAt(i / count);
       ball(root, bulb, a.x, a.y - 0.024, a.z, 0.014, 0.022, 0.014, 10);
       box(root, black, a.x, a.y, a.z, 0.015, 0.022, 0.016);
       const sp = new T.Sprite(
@@ -218,18 +221,25 @@ function flags(root: Parent, uno: HTMLImageElement) {
       root.add(sp);
     }
   }
+  // Cada flâmula acompanha dois pontos do cordão. A ponta mais baixa
+  // ainda passa acima do varão, mesmo no centro da curva.
   const cord: Point[] = [
-    [-2.19, 2.37, -0.42],
-    [-2.07, 2.17, 1.02],
-    [-2.19, 2.36, 2.45],
+    [-2.192, 2.647, -0.123],
+    [-2.125, 2.548, 1.137],
+    [-2.192, 2.647, 2.397],
   ];
-  pipe(root, cream, 0.005, cord);
+  pipe(root, cream, 0.004, cord);
   const curve = new T.CatmullRomCurve3(cord.map((v) => new T.Vector3(...v)));
   for (let i = 0; i < 10; i++) {
-    const pt = curve.getPoint((i + 0.5) / 10);
-    const flag = new T.ConeGeometry(0.141, 0.28, 3);
-    flag.rotateZ(Math.PI);
-    mesh(root, [cream, red, navy, gold][i % 4], flag, pt.x, pt.y - 0.135, pt.z).rotation.y = Math.PI / 2;
+    const a = curve.getPointAt((i + 0.08) / 10);
+    const b = curve.getPointAt((i + 0.92) / 10);
+    const tip = a
+      .clone()
+      .lerp(b, 0.5)
+      .add(new T.Vector3(0.016, -0.198, 0));
+    const geo = new T.BufferGeometry().setFromPoints([a, b, tip]);
+    geo.computeVertexNormals();
+    mesh(root, [cream, red, navy, gold][i % 4], geo, 0, 0, 0);
   }
 }
 
@@ -308,7 +318,7 @@ function sports(root: Parent, ufc: HTMLImageElement) {
         const r = 0.189 - 0.015 * j;
         pts.push([Math.sin(theta) * r, -j * 0.052, Math.cos(theta) * r]);
       }
-      mesh(net, cream, new T.TubeGeometry(new T.CatmullRomCurve3(pts.map(p => new T.Vector3(...p))), 10, .0033, 4), 0, 0, 0);
+      mesh(net, cream, new T.TubeGeometry(new T.CatmullRomCurve3(pts.map((p) => new T.Vector3(...p))), 10, 0.0033, 4), 0, 0, 0);
     }
   mesh(net, cream, new T.TorusGeometry(0.114, 0.004, 5, 24), 0, -0.26, 0).rotation.x = Math.PI / 2;
   // A bola fica no tapete, fora da cama e do alcance da cauda.
@@ -332,7 +342,7 @@ function sports(root: Parent, ufc: HTMLImageElement) {
 }
 
 function media(root: Parent) {
-  const window = group(root, -2.14, 1.32, 0.507);
+  const window = group(root, -2.14, 1.32, 0.91);
   window.rotation.y = Math.PI / 2;
   panel(window, luminous("#fff", city()), 0, 0, 0, 1.52, 1.67);
   for (const side of [-1, 1]) {
@@ -341,13 +351,45 @@ function media(root: Parent) {
   }
   box(window, navy, 0, 0, 0.022, 0.043, 1.67, 0.059);
   for (let i = 0; i < 7; i++) box(window, "#655041", 0, 0.8 - i * 0.06, 0.071, 1.53, 0.024, 0.068).rotation.x = 0.23;
-  for (let i = 0; i < 6; i++) box(window, "#673730", -0.812 + i * 0.065, 0, 0.098 + (i % 2) * 0.058, 0.102, 2.14, 0.099, 0.017);
+  // Varão, argolas e tecido ficam à frente das lâminas. O caimento termina
+  // acima do peitoril, incluindo a ondulação da bainha.
+  const rodY = 0.945;
+  pipe(window, brass, 0.013, [
+    [-0.91, rodY, 0.189],
+    [0.91, rodY, 0.189],
+  ]);
+  for (const side of [-1, 1]) {
+    ball(window, brass, 0.915 * side, rodY, 0.189, 0.026);
+    pipe(window, black, 0.01, [
+      [0.845 * side, rodY, -0.05],
+      [0.845 * side, rodY, 0.193],
+    ]);
+  }
+  const fabric = new T.PlaneGeometry(1, 1, 60, 12);
+  const coords = fabric.attributes.position,
+    uv = fabric.attributes.uv;
+  for (let i = 0; i < coords.count; i++) {
+    const u = uv.getX(i),
+      v = uv.getY(i),
+      wave = Math.PI * 10 * u;
+    coords.setXYZ(
+      i,
+      -0.862 + (0.415 - 0.062 * v) * u,
+      -0.791 + 1.706 * v + 0.007 * Math.cos(wave) * (1 - v),
+      0.19 + Math.sin(wave - 0.3 * v) * (0.043 - 0.014 * v),
+    );
+  }
+  fabric.computeVertexNormals();
+  mesh(window, new T.MeshLambertMaterial({ color: "#963f38", side: T.DoubleSide }), fabric, 0, 0, 0);
+  for (let i = 0; i <= 5; i++) {
+    mesh(window, brass, new T.TorusGeometry(0.026, 0.004, 5, 16), -0.862 + i * 0.0706, rodY - 0.011, 0.182).rotation.y = Math.PI / 2;
+  }
   box(window, cream, 0, -0.865, 0.119, 1.74, 0.071, 0.283);
   const shelf = group(root, -1.74, 0, -0.333);
   box(shelf, "#301e20", 0, 0.435, -0.208, 0.812, 0.87, 0.082);
   for (let i = 0; i < 3; i++) box(shelf, "#976039", 0, i * 0.414 + 0.031, 0.018, 0.854, 0.059, 0.526);
   for (const s of [-1, 1]) box(shelf, "#845133", 0.392 * s, 0.431, 0.263, 0.056, 0.845, 0.052);
-  const movie = group(shelf, 0, 0.069, 0.247, "movie");
+  const movie = group(shelf, 0, 0.0605, 0.225, "movie");
   const names = ["INTERESTELAR", "PIT LANE", "CINEMA", "FITA 01", "35 MM", "REC", "INTERVALO", "SC", "VHS", "1999", "Nº 04"];
   for (let i = 0; i < 11; i++) {
     const vhs = group(movie, (i - 5) * 0.064, 0.162, 0);
@@ -355,13 +397,13 @@ function media(root: Parent) {
     box(vhs, i % 3 === 0 ? red : cream, 0, 0.015, 0.031, 0.051, 0.246, 0.003);
     label(vhs, 0, 0.017, 0.034, 0.213, 0.044, names[i], black, "bold 62px monospace").rotation.z = -Math.PI / 2;
   }
-  const vinyl = group(shelf, -0.138, 0.651, 0.275, "music");
+  const vinyl = group(shelf, -0.138, 0.6365, 0.225, "music");
   box(vinyl, red, 0, 0, 0, 0.323, 0.324, 0.026);
   disk(vinyl, black, 0.159, 0, -0.033, 0.159, 0.012);
   disk(vinyl, gold, 0.159, 0, -0.023, 0.052);
   disk(vinyl, cream, 0, 0.03, 0.017, 0.105);
   label(vinyl, 0, -0.106, 0.017, 0.249, 0.044, "STEREO   /   45", cream);
-  const radio = group(shelf, 0.033, 1.021, 0.058, "music");
+  const radio = group(shelf, 0.033, 1.0315, 0.058, "music");
   box(radio, "#323136", 0, 0, 0, 0.699, 0.286, 0.241, 0.022);
   for (const s of [-1, 1]) {
     disk(radio, black, s * 0.221, -0.012, 0.123, 0.107);
