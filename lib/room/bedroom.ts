@@ -1,6 +1,7 @@
 import { mma, padel } from "./sports";
 import * as T from "three";
-import { box, ball, group, mesh, panel, contact, pipe, paper, solid, texture, label, luminous, softSpot, disk, type Life, type Parent, type Point } from "./kit";
+import { box, ball, group, mesh, panel, contact, pipe, paper, solid, texture, label, luminous, softSpot, disk, twoSided, billboard, type Life, type Parent, type Point } from "./kit";
+import { flat, lit } from "./lit";
 import { circuit, oak, plaster, city, cinema, rand, grain } from "./prints";
 
 const black = "#181621",
@@ -66,7 +67,7 @@ function gallery(root: Parent) {
     c.fillStyle = grad;
     c.fillRect(0, 0, 192, 256);
   });
-  const beam = new T.MeshBasicMaterial({ map: pool, transparent: true, opacity: 0.17, blending: T.AdditiveBlending, depthWrite: false });
+  const beam = flat({ map: pool, transparent: true, opacity: 0.17, blending: T.AdditiveBlending, depthWrite: false });
   for (let i = 0; i < 4; i++) {
     const x = (i - 1.5) * 0.5;
     panel(g, softSpot("#100813", 0.9), x, 1.67, 0.003, 0.78, 0.96);
@@ -80,7 +81,7 @@ function gallery(root: Parent) {
     const spot = group(g, x, 2.141, 0.127);
     spot.rotation.x = 0.91;
     disk(spot, black, 0, 0, 0, 0.041, 0.101);
-    disk(spot, luminous("#ffc27a", null, 4), 0, 0, 0.052, 0.034);
+    disk(spot, luminous("#ffc27a", 4), 0, 0, 0.052, 0.034);
     panel(g, beam, x, 1.755, 0.076, 0.62, 0.72);
     panel(g, softSpot("#ffb964", 0.42, true), x, 2.085, 0.009, 0.36, 0.246);
     panel(g, softSpot("#ffae62", 0.1, true), x, 1.954, 0.079, 0.63, 0.58);
@@ -149,7 +150,7 @@ function flags(root: Parent, uno: HTMLImageElement, life: Life) {
     geo.attributes.uv.setY(i, 0.5 + (geo.attributes.uv.getY(i) - 0.5) * (1 - x));
   }
   geo.computeVertexNormals();
-  mesh(pennant, paper(cloth), geo, 0, 0, 0);
+  mesh(pennant, paper(cloth), twoSided(geo), 0, 0, 0);
   box(pennant, "#ffce72", 0, 0, 0, 0.013, 0.325, 0.012);
   for (const s of [-1, 1]) {
     disk(pennant, brass, 0, s * 0.135, 0.008, 0.009);
@@ -208,9 +209,12 @@ function flags(root: Parent, uno: HTMLImageElement, life: Life) {
     }
   }
   // Cada lâmpada tem o próprio ritmo. Com música, todas acompanham o grave.
-  const bulbs = new T.InstancedMesh(new T.SphereGeometry(1, 12, 10), new T.MeshBasicMaterial(), spots.length);
+  const bulbs = new T.InstancedMesh(new T.SphereGeometry(1, 12, 10), flat({}), spots.length);
   const place = new T.Matrix4(), tint = new T.Color();
-  spots.forEach((v, i) => bulbs.setMatrixAt(i, place.makeScale(0.0135, 0.021, 0.0135).setPosition(v)));
+  spots.forEach((v, i) => {
+    bulbs.setMatrixAt(i, place.makeScale(0.0135, 0.021, 0.0135).setPosition(v));
+    bulbs.setColorAt(i, tint.set("#fff"));
+  });
   bulbs.frustumCulled = false;
   root.add(bulbs);
   const hues = ["#ffb35c", "#ff9f4a", "#ffc987"].map((c) => new T.Color(c));
@@ -425,7 +429,7 @@ function media(root: Parent, life: Life) {
     );
   }
   fabric.computeVertexNormals();
-  mesh(window, new T.MeshStandardMaterial({ color: "#8e3a34", roughness: 0.95, side: T.DoubleSide }), fabric, 0, 0, 0);
+  mesh(window, lit({ color: "#8e3a34", roughness: 0.95, shadowSide: T.DoubleSide }), twoSided(fabric), 0, 0, 0);
   for (let i = 0; i <= 5; i++) {
     mesh(window, brass, new T.TorusGeometry(0.026, 0.004, 5, 16), -0.862 + i * 0.0706, rodY - 0.011, 0.182).rotation.y = Math.PI / 2;
   }
@@ -471,7 +475,7 @@ function media(root: Parent, life: Life) {
     for (let i = 0; i < 3; i++) box(reel, "#e9e0cd", 0, 0, 0.0052, 0.034, 0.004, 0.002).rotation.z = (i * Math.PI) / 3;
     reels.push(reel);
   }
-  const dial = luminous("#ed9841", null, 1.3);
+  const dial = luminous("#ed9841", 1.3);
   box(radio, dial, 0, 0.079, 0.127, 0.183, 0.039, 0.005);
   const song = texture(64, 64, (c) => {
     c.fillStyle = "#fff";
@@ -480,9 +484,7 @@ function media(root: Parent, life: Life) {
     c.fillText("♫", 32, 52);
   });
   const notes = [0, 1, 2].map((i) => {
-    const o = new T.Sprite(new T.SpriteMaterial({ map: song, color: ["#ffd27a", "#8ff1ff", "#ff9ad0"][i], transparent: true, depthWrite: false }));
-    radio.add(o);
-    return o;
+    return billboard(radio, flat({ map: song, color: ["#ffd27a", "#8ff1ff", "#ff9ad0"][i], transparent: true, depthWrite: false }));
   });
   life.ticks.push(({ t, dt, bass, playing }) => {
     cones.forEach((o) => o.position.setZ(0.137 + bass * 0.012));

@@ -2,6 +2,7 @@
 
 import { Armchair, ArrowLeft, ArrowRight, Lightbulb, Monitor, MoveHorizontal, Music, Pause, X } from "lucide-react";
 import { ReactNode, useEffect, useRef, useState } from "react";
+import { preload } from "react-dom";
 import type { createRoom, Subject } from "@/lib/room/view";
 import { setSound, sfx, toggle, useAudio } from "@/lib/audio";
 
@@ -22,6 +23,8 @@ const info: Record<Subject, [string, string]> = {
 };
 const tour: Subject[] = ["music", "movie", "uno", "record", "lamp", "photo", "pc", "racing", "padel", "ufc", "fight", "court", "dog"];
 type Model = Awaited<ReturnType<typeof createRoom>>;
+// O quarto começa a baixar junto com a página, sem esperar ela montar.
+if (typeof window !== "undefined") import("@/lib/room/view").catch(() => {});
 
 export function RoomButton() {
   return (
@@ -68,6 +71,8 @@ export default function Room({ children }: { children: ReactNode }) {
 }
 
 function Explore({ returning, enter }: { returning: boolean; enter: () => void }) {
+  preload("/room/cadu.bin", { as: "fetch", crossOrigin: "anonymous" });
+  ["cadu.webp", "uno.svg", "ufc.svg"].forEach((name) => preload("/room/" + name, { as: "image" }));
   const canvas = useRef<HTMLCanvasElement>(null);
   const model = useRef<Model>(undefined);
   const destination = useRef<Subject>("pc");

@@ -1,5 +1,6 @@
 // Esculpe o Cadu e o carrinho de F1 e grava as malhas prontas em public/room/cadu.bin.
 // Rode `node scripts/cadu.mjs` depois de mexer nas formas. O navegador só lê o arquivo.
+import { gzipSync } from "node:zlib";
 import { writeFileSync } from "node:fs";
 
 // ---------- argila: cada forma devolve a distância até a superfície, em metros
@@ -252,19 +253,30 @@ const racer = (x, y, z) => {
 // ---------- arquivo: por peça, [vértices, índices] e depois posição, índice, normal e cor
 const parts = { ...cadu(), racer: paint(surface(racer, [-0.185, 0, -0.065], [0.16, 0.085, 0.065], 0.0064), () => [1, 1, 1]) };
 const chunks = [];
+// Guarda só a diferença para o ponto anterior, eixo por eixo: números pequenos, que o gzip aperta quase três vezes mais.
+function steps(values, axes, bits) {
+  const n = values.length, out = Buffer.alloc((n * bits) / 8);
+  let at = 0;
+  for (let k = 0; k < axes; k++)
+    for (let i = k, last = 0; i < n; i += axes, at++) {
+      const d = ((values[i] - last) << (32 - bits)) >> (32 - bits), z = (d << 1) ^ (d >> 31);
+      last = values[i];
+      out[at] = z;
+      if (bits === 16) out[n + at] = z >> 8;
+    }
+  return out;
+}
 for (const [name, m] of Object.entries(parts)) {
   const count = m.p.length / 3;
   chunks.push(
-    Buffer.from(new Uint32Array([count, m.index.length]).buffer),
-    Buffer.from(Int16Array.from(m.p, (v) => Math.round(v * 30000)).buffer),
-    Buffer.from(Uint16Array.from(m.index).buffer),
-    Buffer.from(Int8Array.from(m.n, (v) => Math.round(clamp(v, -1, 1) * 127)).buffer),
-    Buffer.from(Uint8Array.from(m.c, (v) => Math.round(clamp(v) ** (1 / 2.2) * 255)).buffer),
+    Buffer.from(Uint16Array.of(count, m.index.length / 3).buffer),
+    steps(m.p.map((v) => Math.round(v * 30000)), 3, 16),
+    steps(m.index, 1, 16),
+    steps(m.n.map((v) => Math.round(clamp(v, -1, 1) * 127)), 3, 8),
+    steps(m.c.map((v) => Math.round(clamp(v) ** (1 / 2.2) * 255)), 3, 8),
   );
-  const size = chunks.slice(-5).reduce((n, b) => n + b.length, 0);
-  chunks.push(Buffer.alloc((4 - (size % 4)) % 4));
   console.log(name.padEnd(9), count, "vértices,", m.index.length / 3, "triângulos");
 }
-const file = Buffer.concat(chunks);
+const file = gzipSync(Buffer.concat(chunks), { level: 9 });
 writeFileSync(new URL("../public/room/cadu.bin", import.meta.url), file);
 console.log("public/room/cadu.bin", (file.length / 1024).toFixed(0), "KB");

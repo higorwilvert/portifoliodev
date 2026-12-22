@@ -1,5 +1,6 @@
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import { depth, flat, lit } from "./lit";
 
 export type Surface = string | T.Material;
 export type Parent = T.Object3D;
@@ -13,7 +14,7 @@ export function texture(w: number, h: number, draw: (c: Pen) => void) {
   const el = document.createElement("canvas");
   el.width = w;
   el.height = h;
-  draw(el.getContext("2d")!);
+  draw(el.getContext("2d", { willReadFrequently: true })!); // desenho na memória: o Safari não precisa buscar de volta na placa
   const t = new T.CanvasTexture(el);
   t.colorSpace = T.SRGBColorSpace;
   t.anisotropy = 4;
@@ -21,16 +22,16 @@ export function texture(w: number, h: number, draw: (c: Pen) => void) {
 }
 // Impressos e tecidos. Com relevo, a própria textura marca os veios e a trama.
 export const paper = (map: T.Texture, roughness = 0.82, relief = 0) =>
-  new T.MeshStandardMaterial({ map, roughness, side: T.DoubleSide, bumpMap: relief ? map : null, bumpScale: relief });
+  lit({ map, roughness, bumpScale: relief, shadowSide: T.DoubleSide });
 // `power` acima de 1 passa do branco: é o que acende o brilho no acabamento da imagem.
-export function luminous(color: string, map: T.Texture | null = null, power = 1) {
-  const m = new T.MeshBasicMaterial({ color, map, side: T.DoubleSide });
+export function luminous(color: string, power = 1) {
+  const m = flat({ color });
   m.color.multiplyScalar(power);
   return m;
 }
 // Cor lisa com acabamento próprio. As peças paradas são unidas em `batch`.
 export function solid(color: string, roughness = 0.62, metalness = 0) {
-  const m = new T.MeshStandardMaterial({ color, roughness, metalness });
+  const m = lit({ color, roughness, metalness });
   m.userData.solid = true;
   return m;
 }
@@ -48,6 +49,7 @@ export function mesh(p: Parent, m: Surface, geometry: T.BufferGeometry, x: numbe
   p.add(obj);
   obj.receiveShadow = true;
   obj.castShadow = !mat.transparent && !(mat instanceof T.MeshBasicMaterial);
+  obj.customDepthMaterial = depth;
   return obj;
 }
 const boxes = new Map<string, T.BufferGeometry>();
@@ -94,7 +96,7 @@ export function softSpot(color: string, opacity: number, light = false) {
     c.fillStyle = g;
     c.fillRect(0, 0, 128, 128);
   });
-  return new T.MeshBasicMaterial({
+  return flat({
     color,
     map,
     opacity,
@@ -102,6 +104,26 @@ export function softSpot(color: string, opacity: number, light = false) {
     depthWrite: false,
     blending: light ? T.AdditiveBlending : T.NormalBlending,
   });
+}
+// Tecido e lata fina aparecem dos dois lados: o avesso entra como faces próprias.
+export function twoSided(g: T.BufferGeometry) {
+  const { position, normal, uv } = g.attributes, n = position.count, face = Array.from(g.index!.array);
+  const twice = (a: T.BufferAttribute | T.InterleavedBufferAttribute, sign = 1) =>
+    new T.BufferAttribute(Float32Array.from([...a.array, ...Array.from(a.array, (v) => v * sign)]), a.itemSize);
+  g.setAttribute("position", twice(position));
+  g.setAttribute("normal", twice(normal, -1));
+  g.setAttribute("uv", twice(uv));
+  g.setIndex([...face, ...face.map((v) => v + n).reverse()]);
+  return g;
+}
+// Brilho que fica sempre de frente para quem olha.
+export function billboard(p: Parent, m: T.Material) {
+  const o = panel(p, m, 0, 0, 0, 1, 1), at = new T.Vector3(), turn = new T.Quaternion(), size = new T.Vector3();
+  o.onBeforeRender = (_, __, camera) => {
+    o.matrixWorld.decompose(at, turn, size);
+    o.matrixWorld.compose(at, camera.quaternion, size);
+  };
+  return o;
 }
 export function contact(p: Parent, x: number, y: number, z: number, w: number, d: number, amount = 0.76) {
   const obj = panel(p, softSpot("#190c10", amount), x, y + 0.001, z, w, d);
@@ -125,7 +147,7 @@ export function label(
     c.fillStyle = color;
     c.fillText(text, c.canvas.width / 2, 54, c.canvas.width * 0.98);
   });
-  return panel(p, new T.MeshStandardMaterial({ map, roughness: 0.7, transparent: true, alphaTest: 0.1, depthWrite: false }), x, y, z, w, h);
+  return panel(p, lit({ map, roughness: 0.7, transparent: true, depthWrite: false }), x, y, z, w, h);
 }
 
 // Agrupa as peças imóveis por objeto clicável. Uma chamada por grupo de cores,
@@ -140,16 +162,7 @@ export function batch(root: Parent) {
     if (!buckets.has(parent)) buckets.set(parent, []);
     buckets.get(parent)!.push(o);
   });
-  const mat = new T.MeshStandardMaterial({ vertexColors: true, metalness: 1, roughness: 1 });
-  mat.onBeforeCompile = (s) => {
-    s.vertexShader = s.vertexShader
-      .replace("#include <common>", "#include <common>\nattribute vec2 finish; varying vec2 vFinish;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvFinish = finish;");
-    s.fragmentShader = s.fragmentShader
-      .replace("#include <common>", "#include <common>\nvarying vec2 vFinish;")
-      .replace("#include <roughnessmap_fragment>", "float roughnessFactor = vFinish.x;")
-      .replace("#include <metalnessmap_fragment>", "float metalnessFactor = vFinish.y;");
-  };
+  const mat = lit({ color: "#000", roughness: 0 }); // cor e acabamento vêm de cada ponto da malha
   // Escreve tudo direto em um buffer por grupo. Clonar e unir peça por peça dobrava o tempo de abertura.
   const matrix = new T.Matrix4(), turn = new T.Matrix3(), v = new T.Vector3();
   for (const [parent, parts] of buckets) {
@@ -181,7 +194,7 @@ export function batch(root: Parent) {
     const merged = new T.BufferGeometry();
     merged.setAttribute("position", new T.BufferAttribute(position, 3));
     merged.setAttribute("normal", new T.BufferAttribute(normal, 3));
-    merged.setAttribute("color", new T.BufferAttribute(colors, 3));
+    merged.setAttribute("tint", new T.BufferAttribute(colors, 3));
     merged.setAttribute("finish", new T.BufferAttribute(finish, 2));
     merged.setIndex(index);
     mesh(parent, mat, merged, 0, 0, 0);
@@ -192,8 +205,8 @@ export function dispose(root: Parent) {
   const textures = new Set<T.Texture>();
   root.traverse((o) => {
     if (o instanceof T.Light) o.dispose();
-    if (!(o instanceof T.Mesh || o instanceof T.Sprite)) return;
-    if (o instanceof T.Mesh) o.geometry.dispose();
+    if (!(o instanceof T.Mesh || o instanceof T.Points)) return;
+    o.geometry.dispose();
     for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
       materials.add(m);
       const inputs = Object.values((m as T.ShaderMaterial).uniforms ?? {}).map((u) => u?.value);

@@ -1,5 +1,6 @@
 import * as T from "three";
 import { box, group, mesh, disk, cylinder, panel, pipe, paper, texture, label, softSpot, type Life, type Parent, type Pen } from "./kit";
+import { lit } from "./lit";
 import { grain, rand } from "./prints";
 
 const black = "#15151c",
@@ -123,7 +124,7 @@ export function mma(root: Parent, img: HTMLImageElement, life: Life) {
     gloves.rotation.z = a;
     gloves.position.set(1.786 + Math.sin(a) * 0.344, 1.894 - Math.cos(a) * 0.344, -0.53);
   });
-  const leather = new T.MeshStandardMaterial({ color: "#1d1c21", roughness: 0.46 });
+  const leather = lit({ color: "#1d1c21", roughness: 0.46 });
   const brand = paper(
     texture(480, 166, (c) => {
       logo(c, img, 18, 6, 444, true);

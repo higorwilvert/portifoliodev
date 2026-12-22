@@ -73,35 +73,7 @@ function lighting(scene: T.Scene, renderer: T.WebGLRenderer) {
   renderer.shadowMap.type = T.PCFShadowMap;
   renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.needsUpdate = true;
-  return (on: boolean) => {
-    lamp.intensity = on ? 7 : 0;
-    scene.environmentIntensity = on ? 0.62 : 0.4;
-  };
-}
-
-// Reflexo pintado: teto quente, chão de madeira, janela azul à esquerda e a luminária acesa.
-// É uma imagem de 32 por 16 pontos, no lugar de fotografar a cena inteira na abertura.
-function reflections(renderer: T.WebGLRenderer) {
-  const w = 32, h = 16, data = new Uint16Array(w * h * 4);
-  const point = new T.Vector3(), spot = (x: number, y: number, z: number, size: number) => Math.max(0, 1 - point.distanceTo(new T.Vector3(x, y, z).normalize()) / size) ** 2;
-  for (let j = 0; j < h; j++)
-    for (let i = 0; i < w; i++) {
-      const tall = ((j + 0.5) / h - 0.5) * Math.PI, turn = ((i + 0.5) / w - 0.5) * Math.PI * 2;
-      point.set(Math.cos(tall) * Math.cos(turn), Math.sin(tall), Math.cos(tall) * Math.sin(turn));
-      const up = point.y * 0.5 + 0.5, lamp = spot(-0.7, -0.05, -0.75, 0.55) * 9, sky = spot(-1, 0.25, 0.3, 0.8) * 1.5, top = spot(0.3, 1, -0.5, 0.6) * 1.6;
-      [0.2 + 0.1 * (1 - up) + lamp + sky * 0.45 + top, 0.17 + 0.05 * up + lamp * 0.62 + sky * 0.5 + top * 0.75, 0.17 + 0.1 * up + lamp * 0.3 + sky + top * 0.5, 1].forEach(
-        (c, k) => (data[(j * w + i) * 4 + k] = T.DataUtils.toHalfFloat(c)),
-      );
-    }
-  const map = new T.DataTexture(data, w, h, T.RGBAFormat, T.HalfFloatType);
-  map.mapping = T.EquirectangularReflectionMapping;
-  map.magFilter = map.minFilter = T.LinearFilter;
-  map.needsUpdate = true;
-  const filter = new T.PMREMGenerator(renderer);
-  const room = filter.fromEquirectangular(map);
-  filter.dispose();
-  map.dispose();
-  return room;
+  return (on: boolean) => void (lamp.intensity = on ? 7 : 0);
 }
 
 const breath = () => new Promise((next) => setTimeout(next));
@@ -130,11 +102,26 @@ export async function createRoom(
   const dog = cadu(world, models);
   batch(world);
   await breath();
-  const mirror = reflections(renderer);
-  scene.environment = mirror.texture;
-  scene.environmentIntensity = 0.62;
+  // O céu da janela, a fumaça, a poeira e o cordão de luz não seguram a abertura: entram logo depois.
+  const later: [T.Object3D, T.Object3D][] = [];
+  world.traverse((o) => {
+    if (o instanceof T.InstancedMesh || (o as T.Mesh).material instanceof T.ShaderMaterial) later.push([o, o.parent!]);
+  });
+  later.forEach(([o]) => o.removeFromParent());
   const effects = finish(renderer, camera);
-  await effects.prepare(scene);
+  const ready = effects.prepare(scene);
+  // Enquanto a placa monta os materiais, as imagens já vão subindo, em levas para o botão seguir respondendo.
+  const prints = new Set<T.Texture>();
+  world.traverse((o) => {
+    const map = ((o as T.Mesh).material as T.MeshBasicMaterial | undefined)?.map;
+    if (map) prints.add(map);
+  });
+  let sent = 0;
+  for (const map of prints) {
+    renderer.initTexture(map);
+    if (++sent % 6 === 0) await breath();
+  }
+  await ready;
   const ray = new T.Raycaster(),
     coords = new T.Vector2(),
     lean = new T.Vector2(),
@@ -256,7 +243,7 @@ export async function createRoom(
     ray.setFromCamera(coords, camera);
     const pick = ray
       .intersectObject(world)
-      .find((item) => !(item.object instanceof T.Sprite) && !((item.object as T.Mesh).material as T.Material)?.transparent);
+      .find((item) => !((item.object as T.Mesh).material as T.Material)?.transparent);
     cursor(pick?.object.name === "glass" && pick.uv ? pick.uv : null);
     let o: T.Object3D | null = pick?.object ?? null;
     while (o) {
@@ -323,6 +310,15 @@ export async function createRoom(
   cancelAnimationFrame(frame);
   awake = AWAKE;
   draw(performance.now());
+  let gone = false;
+  (async () => {
+    for (const [o, parent] of later) {
+      await effects.prepare(scene, o);
+      if (gone) return;
+      parent.add(o);
+      stir();
+    }
+  })();
   return {
     light(on: boolean) {
       switchLight(on);
@@ -358,6 +354,7 @@ export async function createRoom(
       request();
     },
     dispose() {
+      gone = true;
       size.disconnect();
       cancelAnimationFrame(frame);
       window.clearTimeout(pointing);
@@ -368,7 +365,6 @@ export async function createRoom(
       canvas.removeEventListener("pointerleave", leave);
       document.removeEventListener("visibilitychange", stir);
       effects.dispose();
-      mirror.dispose();
       dispose(scene);
       renderer.dispose();
       renderer.forceContextLoss();

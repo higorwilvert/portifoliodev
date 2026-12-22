@@ -102,7 +102,7 @@ export function ProfileHero() {
   return (
     <section id="perfil" className="hero-card" aria-labelledby="hero-title">
       <div className="hero-photo">
-        <Image src="/euu.webp" alt="Foto de Higor Wilvert, de óculos e moletom azul-marinho" width={220} height={260} priority />
+        <Image src="/euu.webp" alt="Foto de Higor Wilvert, de óculos e moletom azul-marinho" width={220} height={260} fetchPriority="low" />
         <span className="status-badge">
           <span className="dot" aria-hidden="true" /> disponível para conversar
         </span>

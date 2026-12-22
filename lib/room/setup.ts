@@ -1,5 +1,6 @@
 import * as T from "three";
-import { box, ball, group, mesh, cylinder, disk, panel, contact, pipe, paper, solid, texture, label, luminous, softSpot, type Life, type Parent } from "./kit";
+import { box, ball, group, mesh, cylinder, disk, panel, contact, pipe, paper, solid, texture, label, luminous, softSpot, twoSided, billboard, type Life, type Parent } from "./kit";
+import { flat, lit } from "./lit";
 import type { Models } from "./models";
 import { desktop, oak, grain, pointer } from "./prints";
 
@@ -30,20 +31,11 @@ function crt(p: Parent, life: Life) {
   }
   // Vidro de verdade na frente do fósforo: a tela acende e ainda reflete o quarto.
   const screen = desktop();
-  const tube = new T.MeshStandardMaterial({ color: "#04070a", roughness: 0.13, emissive: "#ffffff", emissiveMap: screen.map, envMapIntensity: 0.8 });
   const scan = { value: 0 };
-  tube.onBeforeCompile = (s) => {
-    s.uniforms.scan = scan;
-    s.fragmentShader = s.fragmentShader
-      .replace("#include <common>", "#include <common>\nuniform float scan;")
-      .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
-float roll = fract(vEmissiveMapUv.y + scan*.11);
-totalEmissiveRadiance *= .97 + .02*sin(scan*47.) + .13*smoothstep(.0,.05,roll)*smoothstep(.16,.05,roll);`)
-      .replace("#include <lights_fragment_end>", "#include <lights_fragment_end>\nreflectedLight.directSpecular *= 0.;"); // sem o ponto de luz estourado no meio
-  };
+  const tube = lit({ color: "#04070a", map: screen.map, roughness: 0.13, emissive: "#ffffff" }, { screen: scan });
   mesh(pc, tube, glass, 0, 0.014, 0.029).name = "glass";
   // A setinha da tela acompanha o mouse de quem está visitando.
-  const arrow = panel(pc, new T.MeshBasicMaterial({ map: pointer(), transparent: true, depthWrite: false }), 0, 0, 0, 0.03, 0.045);
+  const arrow = panel(pc, flat({ map: pointer(), transparent: true, depthWrite: false }), 0, 0, 0, 0.03, 0.045);
   const home = new T.Vector2(0.606, 0.334), aim = home.clone(), at = home.clone();
   life.ticks.push(({ t, dt }) => {
     scan.value = t;
@@ -173,7 +165,7 @@ function keyboard(p: Parent, life: Life) {
       }
     }
   });
-  panel(kb, new T.MeshBasicMaterial({ map: legends, transparent: true, depthWrite: false }), 0, 0.041, 0, 0.746, 0.254).rotation.x =
+  panel(kb, flat({ map: legends, transparent: true, depthWrite: false }), 0, 0.041, 0, 0.746, 0.254).rotation.x =
     -Math.PI / 2;
   pipe(p, shade, 0.006, [
     [-0.16, 0.777, 0.275],
@@ -252,35 +244,22 @@ function lamp(p: Parent) {
   const shade = group(lamp, 0.209, 0.595, 0);
   shade.rotation.z = 0.46;
   cylinder(shade, dark, 0, 0.037, 0, 0.058, 0.097);
-  const hood = new T.MeshStandardMaterial({ color: "#1f2a35", roughness: 0.3, metalness: 0.55, side: T.DoubleSide });
-  mesh(shade, hood, new T.CylinderGeometry(0.065, 0.158, 0.148, 56, 1, true), 0, -0.085, 0);
+  const hood = lit({ color: "#1f2a35", roughness: 0.3, metalness: 0.55, shadowSide: T.DoubleSide });
+  mesh(shade, hood, twoSided(new T.CylinderGeometry(0.065, 0.158, 0.148, 56, 1, true)), 0, -0.085, 0);
   cylinder(shade, "#af7546", 0, -0.16, 0, 0.16, 0.009);
-  const inside = luminous("#ffb866", null, 1.5),
-    bulb = luminous("#ffd9a0", null, 5);
+  const inside = luminous("#ffb866", 1.5),
+    bulb = luminous("#ffd9a0", 5);
   cylinder(shade, inside, 0, -0.166, 0, 0.156, 0.004);
   ball(shade, bulb, 0, -0.169, 0, 0.053, 0.038, 0.053);
-  const glow = new T.Sprite(softSprite());
+  const glow = billboard(shade, softSpot("#ff9338", 0.36, true));
   glow.position.set(0, -0.2, 0.038);
   glow.scale.setScalar(0.4);
-  shade.add(glow);
   return (on: boolean) => {
     glow.visible = on;
     inside.color.set(on ? "#ffb866" : "#3b2a22").multiplyScalar(on ? 1.5 : 0.5);
     bulb.color.set(on ? "#ffd9a0" : "#8d8d97").multiplyScalar(on ? 5 : 0.4);
   };
 }
-function softSprite() {
-  const spot = softSpot("#ff9338", 0.36, true);
-  return new T.SpriteMaterial({
-    map: spot.map,
-    color: spot.color,
-    opacity: spot.opacity,
-    blending: T.AdditiveBlending,
-    transparent: true,
-    depthWrite: false,
-  });
-}
-
 function miniCar(p: Parent, models: Models) {
   const car = group(p, 0.952, 0.7415, 0.335, "racing");
   car.rotation.y = 0.32;
@@ -359,7 +338,7 @@ function deskShadows(root: Parent) {
     shadow(-0.968, 0.309, 0.166, 0.166, 0, true);
     shadow(-0.72, 0.417, 0.161, 0.165, -0.18);
   });
-  panel(root, new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false }), 0, 0.741, -0.026, 2.54, 1.213).rotation.x =
+  panel(root, flat({ map, transparent: true, depthWrite: false }), 0, 0.741, -0.026, 2.54, 1.213).rotation.x =
     -Math.PI / 2;
 }
 

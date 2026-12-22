@@ -1,5 +1,6 @@
 import * as T from "three";
 import { group, ball, mesh, contact, solid, texture, label, disk, type Parent, type Point } from "./kit";
+import { lit } from "./lit";
 import type { Models } from "./models";
 
 // Os mesmos números de scripts/cadu.mjs: altura da coleira e centro da cabeça.
@@ -15,30 +16,6 @@ function bed(dog: Parent) {
   seam.rotation.x = Math.PI / 2;
   seam.scale.y = 0.95;
   contact(dog, 0, 0.15, 0.02, 0.8, 0.72, 0.6);
-}
-
-// Pelo da cabeça. A pele preta do nariz e o beiço são desenhados aqui, nas medidas de scripts/cadu.mjs.
-function fur(color: T.Color) {
-  const m = new T.MeshStandardMaterial({ color, vertexColors: true, roughness: 0.78 });
-  m.onBeforeCompile = (s) => {
-    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 spot;").replace("#include <begin_vertex>", `#include <begin_vertex>
-spot = position - vec3(0., ${(SKULL[1] - NECK[1]).toFixed(4)}, ${(SKULL[2] - NECK[2]).toFixed(4)});`);
-    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 spot;").replace("#include <color_fragment>", `diffuseColor.rgb *= vColor.rgb;
-float blur = length(fwidth(spot)) * .7 + .0006;
-float nose = (length(vec2(spot.x/.0525, (spot.y+.004)/.0455)) - 1. + .035*sin(spot.x*95.+.9) + .02*sin(spot.x*230.)) * .05;
-nose = max(nose, .17 - spot.z);
-vec3 black = vec3(.013,.01,.012);
-// Por dentro da boca: abaixo do beiço de cima e acima da borda do queixo.
-float jaw = (spot.y+.12)*.8309 + (spot.z-.115)*.5564;
-float lips = max(max(spot.y+.1, .0215-jaw), .118-spot.z);
-// Do canto sai um risco que sobe pela bochecha: o sorriso.
-float back = clamp((.136-spot.z)/.052, 0., 1.);
-float crease = max(abs(spot.y+.103-.034*back*back) - .0046*(1.-.8*back*back), max(spot.z-.14, .084-spot.z));
-vec3 inside = mix(black, vec3(.24,.04,.05), smoothstep(.003, .011, -lips));
-diffuseColor.rgb = mix(inside, diffuseColor.rgb, smoothstep(-blur, blur, min(lips, crease)));
-diffuseColor.rgb = mix(black, diffuseColor.rgb, smoothstep(-blur, blur, nose));`);
-  };
-  return m;
 }
 
 // Olho pintado: castanho bem escuro, mais claro embaixo, com um brilho.
@@ -66,7 +43,7 @@ function eyeball() {
   });
   const shape = new T.SphereGeometry(1, 24, 16), { position, uv } = shape.attributes;
   for (let i = 0; i < position.count; i++) uv.setXY(i, position.getX(i) * 0.5 + 0.5, position.getY(i) * 0.5 + 0.5);
-  return { shape, look: new T.MeshStandardMaterial({ map, roughness: 0.16, emissive: "#ffffff", emissiveMap: map, emissiveIntensity: 0.35 }) };
+  return { shape, look: lit({ map, roughness: 0.16, emissive: "#ffffff", emissiveIntensity: 0.35 }) };
 }
 
 export function cadu(root: Parent, models: Models) {
@@ -86,7 +63,11 @@ export function cadu(root: Parent, models: Models) {
   // A cabeça gira no centro da coleira, que esconde a emenda.
   const head = group(dog, ...NECK);
   head.userData.live = true;
-  mesh(head, fur(coat.color), models.head, 0, 0, 0);
+  // A cor do pelo já vem na malha; o material fica preto para não somar de novo.
+  const shade = models.head.attributes.color.clone(), { r, g, b } = coat.color;
+  for (let i = 0; i < shade.count; i++) shade.setXYZ(i, shade.getX(i) * r, shade.getY(i) * g, shade.getZ(i) * b);
+  models.head.setAttribute("tint", shade);
+  mesh(head, lit({ color: "#000", roughness: 0.78 }, { fur: new T.Vector3(0, SKULL[1] - NECK[1], SKULL[2] - NECK[2]) }), models.head, 0, 0, 0);
   mesh(head, solid("#ffffff", 0.5), models.tongue, 0, 0, 0);
   const face = group(head, 0, SKULL[1] - NECK[1], SKULL[2] - NECK[2]);
   mesh(face, solid("#ffffff", 0.55), models.nose, 0, -0.012, 0.285);
