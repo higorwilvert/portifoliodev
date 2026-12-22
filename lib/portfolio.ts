@@ -71,10 +71,31 @@ export const featuredProject: Project & { screenshot: string; domain: string } =
   technologies: ["React", "NestJS", "PostgreSQL", "React Native"],
   features: ["Parceiros e partidas", "Rating e recomendações", "Aplicações web e mobile"],
   image: "/projects/kiwi-logo.svg",
-  screenshot: "/projects/kiwi.jpg",
+  screenshot: "/projects/kiwi.webp",
   website: "https://kiwisports.com.br",
   domain: "kiwisports.com.br",
   tint: "#d8f36a",
+};
+
+// Landing page e marca. O vídeo é o próprio site sendo percorrido.
+export const brandProject = {
+  id: "projeto-blu",
+  title: "Blu Wilvert",
+  category: "Landing page e marca",
+  description:
+    "Site e identidade visual de Jean (Blu) Wilvert, corretor de imóveis em Chapecó. Conforme a página rola, o sol se põe no prédio e a câmera entra no apartamento até a vista da cidade.",
+  technologies: ["Next.js", "React", "TypeScript", "Supabase", "Blender"],
+  features: [
+    "Filme 3D guiado pela rolagem",
+    "Catálogo com painel para cadastrar imóveis",
+    "Posição do sol calculada para Chapecó",
+    "Logo, cores e tipografia da marca",
+  ],
+  tab: "Blu Wilvert | Imóveis em Chapecó",
+  video: "/projects/blu.mp4",
+  poster: "/projects/blu.webp",
+  logo: "/projects/blu-logo.svg",
+  palette: ["#0d1736", "#14224f", "#ffcf9e", "#e6ecf6"],
 };
 
 export const projects: Project[] = [
@@ -95,7 +116,7 @@ export const projects: Project[] = [
       "Um lugar para organizar assinaturas e gastos fixos, entender suas despesas e planejar os próximos passos.",
     technologies: ["Gestão de assinaturas"],
     features: ["Dashboard de gastos", "Filtros e exportação"],
-    image: "/loopin.png",
+    image: "/loopin.webp",
     tint: "#faf8f3",
   },
   {

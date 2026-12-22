@@ -9,7 +9,7 @@ const info: Record<Subject, [string, string]> = {
   pc: ["Meu computador", ""],
   racing: ["Automobilismo", "Mônaco, Spa, Interlagos e Nürburgring. Quatro circuitos na parede e uma miniatura na mesa."],
   photo: ["Cadu", "Meu bull terrier, sempre de sorriso aberto."],
-  dog: ["Cadu", "Meu parceiro de quatro patas. Toque nele pra chamar a atenção."],
+  dog: ["Cadu", "Meu parceiro de quatro patas. Toque nele pra fazer carinho."],
   court: ["Basquete", "Uma pausa no código pra bater uma bola. A camisa leva meu sobrenome."],
   ufc: ["Noite de UFC", "Também acompanho as lutas no octógono."],
   padel: ["Padel", "O padel também entrou no meu TCC. A Kiwi Play ajuda a encontrar parceiros de jogo."],
@@ -21,7 +21,7 @@ const info: Record<Subject, [string, string]> = {
   music: ["Minha mixtape", "Toque no rádio pra ouvir a trilha do HW Player."],
 };
 const tour: Subject[] = ["music", "movie", "uno", "record", "lamp", "photo", "pc", "racing", "padel", "ufc", "fight", "court", "dog"];
-type Model = ReturnType<typeof createRoom>;
+type Model = Awaited<ReturnType<typeof createRoom>>;
 
 export function RoomButton() {
   return (
@@ -131,9 +131,11 @@ function Explore({ returning, enter }: { returning: boolean; enter: () => void }
     async function load() {
       const room = await import("@/lib/room/view");
       if (cancelled) return;
-      const images = await room.assets();
+      const files = await room.assets();
       if (cancelled || timer.current !== undefined) return;
-      model.current = room.createRoom(el, images, returning, pick, setHover);
+      const built = await room.createRoom(el, files, returning, pick, setHover);
+      if (cancelled || timer.current !== undefined) return built?.dispose();
+      model.current = built;
       setMode(model.current ? "ready" : "static");
     }
     load().catch(() => {

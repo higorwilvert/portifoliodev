@@ -54,15 +54,27 @@ export function rand() {
   return seed / 2147483647;
 }
 
+// Um único quadrado de grão, repetido por cima dos impressos. Calcular ponto a ponto em cada um travava a abertura.
+let noise: HTMLCanvasElement | undefined;
 export function grain(c: Pen, strength = 14) {
-  const img = c.getImageData(0, 0, c.canvas.width, c.canvas.height);
-  for (let i = 0; i < img.data.length; i += 4) {
-    const value = (rand() - 0.5) * strength;
-    img.data[i] += value;
-    img.data[i + 1] += value;
-    img.data[i + 2] += value;
+  if (!noise) {
+    noise = document.createElement("canvas");
+    noise.width = noise.height = 192;
+    const pen = noise.getContext("2d")!, img = pen.createImageData(192, 192);
+    for (let i = 0; i < img.data.length; i += 4) {
+      const v = rand() * 2 - 1;
+      img.data.fill(v > 0 ? 255 : 0, i, i + 3);
+      img.data[i + 3] = Math.abs(v) * 255;
+    }
+    pen.putImageData(img, 0, 0);
   }
-  c.putImageData(img, 0, 0);
+  c.save();
+  c.resetTransform();
+  c.shadowColor = "transparent";
+  c.globalAlpha = strength / 256;
+  c.fillStyle = c.createPattern(noise, "repeat")!;
+  c.fillRect(0, 0, c.canvas.width, c.canvas.height);
+  c.restore();
 }
 
 export function oak() {
@@ -105,13 +117,14 @@ export function plaster() {
       c.fillStyle = g;
       c.fillRect(0, 0, 1024, 640);
     }
-    grain(c, 23);
+    grain(c, 9);
   });
 }
 
 // Ilustração do desktop, desenhada em pixels na superfície curva do CRT.
 export function desktop() {
-  return texture(800, 600, (c) => {
+  let shown = clock();
+  const paint = (c: Pen) => {
     const rect = (x: number, y: number, w: number, h: number, col: string) => {
       c.fillStyle = col;
       c.fillRect(x, y, w, h);
@@ -162,13 +175,7 @@ export function desktop() {
     c.lineWidth = 2;
     c.strokeRect(314, 347, 185, 43);
     type("Entrar", 365, 378, 29, "#111", true);
-    c.fillStyle = "#fff";
-    c.strokeStyle = "#10131a";
-    c.lineWidth = 3;
     c.setLineDash([]);
-    const cursor = new Path2D("M468 373 L468 426 L480 415 L491 438 L500 433 L489 412 L507 411Z");
-    c.fill(cursor);
-    c.stroke(cursor);
     rect(0, 537, 800, 63, "#bbbfc4");
     rect(0, 537, 800, 3, "white");
     window(23, 544, 131, 41);
@@ -176,7 +183,7 @@ export function desktop() {
     ["#e64f2d", "#47973d", "#2171ca", "#ffcb21"].forEach((v, i) => rect(36 + (i % 2) * 14, 551 + Math.floor(i / 2) * 14, 12, 12, v));
     window(164, 544, 225, 41);
     type("Portfólio.exe", 190, 572, 21, "#141424", true);
-    type("18:42", 700, 572, 20, "#111");
+    type(shown, 700, 572, 20, "#111");
     const glass = c.createRadialGradient(400, 300, 190, 400, 300, 495);
     glass.addColorStop(0, "#00142500");
     glass.addColorStop(0.85, "#00071544");
@@ -188,11 +195,40 @@ export function desktop() {
     c.beginPath();
     c.ellipse(220, 25, 565, 149, -0.18, 0, 7);
     c.fill();
+  };
+  const map = texture(800, 600, paint);
+  return {
+    map,
+    // O relógio da barra de tarefas marca a hora de quem visita.
+    refresh() {
+      if (shown === clock()) return;
+      shown = clock();
+      paint((map.image as HTMLCanvasElement).getContext("2d")!);
+      map.needsUpdate = true;
+    },
+  };
+}
+const clock = () => new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+
+export function pointer() {
+  return texture(64, 96, (c) => {
+    c.scale(1.62, 1.28);
+    c.translate(-465, -370);
+    const arrow = new Path2D("M468 373 L468 426 L480 415 L491 438 L500 433 L489 412 L507 411Z");
+    c.fillStyle = "#fff";
+    c.strokeStyle = "#10131a";
+    c.lineWidth = 3;
+    c.fill(arrow);
+    c.stroke(arrow);
   });
 }
 
 export function city() {
-  return texture(1024, 1024, (c) => {
+  // Máscara das janelas acesas, para elas apagarem e acenderem sem mexer no céu.
+  const lights = texture(512, 512, (c) => c.fillRect(0, 0, 512, 512));
+  const mask = (lights.image as HTMLCanvasElement).getContext("2d")!;
+  mask.scale(0.5, 0.5);
+  const map = texture(1024, 1024, (c) => {
     const g = c.createLinearGradient(0, 0, 0, 1024);
     ["#11133e", "#303c87", "#b064a3", "#ffa05f", "#372c63"].forEach((color, i) => g.addColorStop(i * 0.24, color));
     c.fillStyle = g;
@@ -211,17 +247,23 @@ export function city() {
           y = 580 + layer * 113 + rand() * 184;
         c.fillStyle = ["#514477", "#242658", "#101a38"][layer];
         c.fillRect(x, y, w, 510);
+        mask.fillStyle = "#000"; // o prédio da frente cobre as janelas de trás
+        mask.fillRect(x, y, w, 510);
+        mask.fillStyle = "#fff";
         c.fillRect(x + w * 0.44, y - 27, 4, 34);
         for (let xx = x + 8; xx < x + w - 9; xx += 15)
           for (let yy = y + 10; yy < 1024; yy += 24) {
-            c.fillStyle = rand() < 0.19 ? "#ffc673" : "#8994f922";
+            const on = rand() < 0.19;
+            c.fillStyle = on ? "#ffc673" : "#8994f922";
             c.fillRect(xx, yy, 8, 12);
+            if (on) mask.fillRect(xx, yy, 8, 12);
           }
         x += w;
       }
     }
     grain(c, 9);
   });
+  return { map, lights };
 }
 
 // Cartaz autoral: disco de acreção, halo gravitacional e montanhas de gelo.

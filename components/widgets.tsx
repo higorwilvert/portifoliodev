@@ -2,7 +2,7 @@
 
 import * as Tabs from "@radix-ui/react-tabs";
 import { ListMusic, Pause, Play, SkipForward, Volume2, VolumeX, X, Zap } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { next, toggle, audioState, playChiptune, playlist, setSound, sfx, useAudio } from "@/lib/audio";
 
 export function SoundToggle() {
@@ -67,6 +67,22 @@ export function NowPlaying() {
       </button>
     </div>
   );
+}
+
+// Vídeo mudo que só baixa e toca quando aparece na tela. Com movimento reduzido, fica a capa.
+export function Film({ src, poster, label }: { src: string; poster: string; label: string }) {
+  const ref = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    const video = ref.current!;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const watch = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) video.play().catch(() => {});
+      else video.pause();
+    }, { threshold: 0.35 });
+    watch.observe(video);
+    return () => watch.disconnect();
+  }, []);
+  return <video ref={ref} className="browser-shot" src={src} poster={poster} width={960} height={600} muted loop playsInline preload="none" aria-label={label} />;
 }
 
 export function NudgeButton() {
@@ -236,7 +252,7 @@ export function FxLayer() {
             </button>
           </div>
           <div className="toast-body">
-            <img src="/euu.jpg" alt="" width={44} height={44} />
+            <img src="/euu.webp" alt="" width={44} height={44} />
             <p>
               <strong>Higor Wilvert</strong> acabou de entrar.
               <a href="#recados" onClick={() => setToast(false)}>

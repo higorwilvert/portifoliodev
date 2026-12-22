@@ -1,6 +1,6 @@
 import { mma, padel } from "./sports";
 import * as T from "three";
-import { box, ball, group, mesh, panel, contact, pipe, paper, texture, label, luminous, softSpot, Parent, disk, Point } from "./kit";
+import { box, ball, group, mesh, panel, contact, pipe, paper, solid, texture, label, luminous, softSpot, disk, type Life, type Parent, type Point } from "./kit";
 import { circuit, oak, plaster, city, cinema, rand, grain } from "./prints";
 
 const black = "#181621",
@@ -10,8 +10,8 @@ const black = "#181621",
   cream = "#f2e0b4",
   navy = "#193550";
 function walls(root: Parent) {
-  const paint = paper(plaster()),
-    wood = paper(oak());
+  const paint = paper(plaster(), 0.92, 0.35),
+    wood = paper(oak(), 0.5, 0.5);
   box(root, paint, 0, 1.425, -0.715, 4.5, 2.85, 0.1);
   box(root, paint, 0, 1.425, 3.5, 4.5, 2.85, 0.1);
   box(root, wood, 0, -0.05, 1.42, 4.5, 0.1, 4.15);
@@ -45,14 +45,14 @@ function walls(root: Parent) {
       }
     grain(c, 32);
   });
-  panel(root, paper(rug), 0.52, 0.002, 1.19, 3.21, 2.73).rotation.x = -Math.PI / 2;
+  panel(root, paper(rug, 1, 1.6), 0.52, 0.002, 1.19, 3.21, 2.73).rotation.x = -Math.PI / 2;
 }
 
 function gallery(root: Parent) {
   const g = group(root, 0, 0, -0.655, "racing");
   const pool = texture(192, 256, (c) => {
     for (let i = 1; i < 95; i++) {
-      c.fillStyle = "rgba(255,186,96,.018)";
+      c.fillStyle = "rgba(255,196,138,.018)";
       c.beginPath();
       c.moveTo(96, 0);
       c.lineTo(96 - i, 242);
@@ -66,7 +66,7 @@ function gallery(root: Parent) {
     c.fillStyle = grad;
     c.fillRect(0, 0, 192, 256);
   });
-  const beam = new T.MeshBasicMaterial({ map: pool, transparent: true, opacity: 0.46, blending: T.AdditiveBlending, depthWrite: false });
+  const beam = new T.MeshBasicMaterial({ map: pool, transparent: true, opacity: 0.17, blending: T.AdditiveBlending, depthWrite: false });
   for (let i = 0; i < 4; i++) {
     const x = (i - 1.5) * 0.5;
     panel(g, softSpot("#100813", 0.9), x, 1.67, 0.003, 0.78, 0.96);
@@ -80,10 +80,10 @@ function gallery(root: Parent) {
     const spot = group(g, x, 2.141, 0.127);
     spot.rotation.x = 0.91;
     disk(spot, black, 0, 0, 0, 0.041, 0.101);
-    disk(spot, luminous("#ffcc80"), 0, 0, 0.052, 0.036);
+    disk(spot, luminous("#ffc27a", null, 4), 0, 0, 0.052, 0.034);
     panel(g, beam, x, 1.755, 0.076, 0.62, 0.72);
-    panel(g, softSpot("#ffb964", 0.7, true), x, 2.085, 0.009, 0.36, 0.246);
-    panel(g, softSpot("#ffb24e", 0.28, true), x, 1.954, 0.079, 0.63, 0.58);
+    panel(g, softSpot("#ffb964", 0.42, true), x, 2.085, 0.009, 0.36, 0.246);
+    panel(g, softSpot("#ffae62", 0.1, true), x, 1.954, 0.079, 0.63, 0.58);
   }
   box(g, "#65412b", 0, 2.237, 0.125, 2.35, 0.062, 0.254);
   for (let i = 0; i < 13; i++) {
@@ -94,7 +94,7 @@ function gallery(root: Parent) {
   }
 }
 
-function flags(root: Parent, uno: HTMLImageElement) {
+function flags(root: Parent, uno: HTMLImageElement, life: Life) {
   // Flâmula universitária com cordões de fixação e relevo de tecido.
   const pennant = group(root, -1.667, 1.842, -0.603, "uno");
   pennant.rotation.z = 0.043;
@@ -196,31 +196,31 @@ function flags(root: Parent, uno: HTMLImageElement) {
     [2.075, 2.146, -0.253],
     [2.192, 2.31, 0.526],
   ];
+  const spots: T.Vector3[] = [];
   for (const pts of [points, other]) {
     pipe(root, black, 0.004, pts);
     const curve = new T.CatmullRomCurve3(pts.map((pt) => new T.Vector3(...pt)));
-    const glow = softSpot("#ff9236", 0.7, true);
-    const bulb = luminous("#ffe1a5");
     const count = Math.round(curve.getLength() / 0.113);
     for (let i = 1; i < count; i++) {
       const a = curve.getPointAt(i / count);
-      ball(root, bulb, a.x, a.y - 0.024, a.z, 0.014, 0.022, 0.014, 10);
+      spots.push(a.clone().setY(a.y - 0.026));
       box(root, black, a.x, a.y, a.z, 0.015, 0.022, 0.016);
-      const sp = new T.Sprite(
-        new T.SpriteMaterial({
-          color: glow.color,
-          opacity: 0.66,
-          map: glow.map,
-          transparent: true,
-          depthWrite: false,
-          blending: T.AdditiveBlending,
-        }),
-      );
-      sp.scale.setScalar(0.162);
-      sp.position.set(a.x, a.y - 0.031, a.z + 0.023);
-      root.add(sp);
     }
   }
+  // Cada lâmpada tem o próprio ritmo. Com música, todas acompanham o grave.
+  const bulbs = new T.InstancedMesh(new T.SphereGeometry(1, 12, 10), new T.MeshBasicMaterial(), spots.length);
+  const place = new T.Matrix4(), tint = new T.Color();
+  spots.forEach((v, i) => bulbs.setMatrixAt(i, place.makeScale(0.0135, 0.021, 0.0135).setPosition(v)));
+  bulbs.frustumCulled = false;
+  root.add(bulbs);
+  const hues = ["#ffb35c", "#ff9f4a", "#ffc987"].map((c) => new T.Color(c));
+  life.ticks.push(({ t, bass, playing }) => {
+    spots.forEach((_, i) => {
+      const own = 0.5 + 0.5 * Math.sin(t * (0.7 + (i % 5) * 0.23) + i * 2.4);
+      bulbs.setColorAt(i, tint.copy(hues[i % 3]).multiplyScalar(playing ? 1.6 + bass * 5 + own * 0.8 : 1.9 + own * 2.1));
+    });
+    bulbs.instanceColor!.needsUpdate = true;
+  });
   // Cada flâmula acompanha dois pontos do cordão. A ponta mais baixa
   // ainda passa acima do varão, mesmo no centro da curva.
   const cord: Point[] = [
@@ -243,7 +243,7 @@ function flags(root: Parent, uno: HTMLImageElement) {
   }
 }
 
-function sports(root: Parent, ufc: HTMLImageElement) {
+function sports(root: Parent, ufc: HTMLImageElement, life: Life) {
   const sports = group(root, 2.145, 0, 0.63, "court");
   sports.rotation.y = -Math.PI / 2;
   const jersey = group(sports, 0.015, 1.406, 0.022);
@@ -309,6 +309,7 @@ function sports(root: Parent, ufc: HTMLImageElement) {
   panel(backboard, paper(board), 0, 0, 0.021, 0.828, 0.563);
   box(backboard, red, 0, -0.191, 0.068, 0.156, 0.085, 0.098, 0.009);
   const net = group(backboard, 0, -0.175, 0.294);
+  net.userData.live = true;
   mesh(net, "#d13a1f", new T.TorusGeometry(0.196, 0.014, 8, 44), 0, 0, 0).rotation.x = Math.PI / 2;
   for (let k = 0; k < 12; k++)
     for (const s of [-1, 1]) {
@@ -324,27 +325,71 @@ function sports(root: Parent, ufc: HTMLImageElement) {
   // A bola fica no tapete, fora da cama e do alcance da cauda.
   const ballGroup = group(sports, 0.598, 0.163, 0.264);
   ballGroup.rotation.z = -0.39;
+  ballGroup.userData.live = true;
   const leather = texture(512, 256, (c) => {
     c.fillStyle = "#d46a29";
     c.fillRect(0, 0, 512, 256);
     grain(c, 34);
   });
-  ball(ballGroup, paper(leather), 0, 0, 0, 0.158, 0.158, 0.158, 36);
+  ball(ballGroup, paper(leather, 0.62, 0.8), 0, 0, 0, 0.158, 0.158, 0.158, 48);
   for (let i = 0; i < 4; i++) {
     const hoop = new T.TorusGeometry(i < 2 ? 0.157 : 0.119, 0.0035, 5, 48);
     const ring = mesh(ballGroup, "#29191c", hoop, 0, i < 2 ? 0 : i === 2 ? 0.103 : -0.103, 0);
     if (i === 0) ring.rotation.y = Math.PI / 2;
     else ring.rotation.x = Math.PI / 2;
   }
-  contact(sports, 0.598, 0.004, 0.264, 0.5, 0.46);
+  const shadow = contact(sports, 0.598, 0.004, 0.264, 0.5, 0.46);
+  // Arremesso: sobe por fora do aro, cai no meio da rede, quica e volta rolando para o lugar.
+  const HOOP = 0.86; // segundos até passar pelo aro
+  let air = -1, height = 0, speed = 0, x = 0.598, z = 0.264, stretch = 0;
+  life.pokes.court = () => {
+    if (air >= 0) return;
+    air = 0;
+    speed = 5.67;
+  };
+  life.ticks.push(({ dt }) => {
+    if (air < 0) return;
+    const before = air;
+    air += dt;
+    speed -= 9.8 * dt;
+    height += speed * dt;
+    if (height < 0) {
+      height = 0;
+      speed = speed < -0.6 ? -speed * 0.58 : 0;
+    }
+    if (air < HOOP) {
+      const u = air / HOOP;
+      x = 0.598 + 0.337 * u;
+      z = 0.264 + 0.054 * u + 0.47 * Math.sin(Math.PI * u) ** 0.9;
+    } else {
+      if (before < HOOP) stretch = 1;
+      if (air > 1.2) {
+        const back = 1 - Math.exp(-dt * 2.2);
+        x += (0.598 - x) * back;
+        z += (0.264 - z) * back;
+      }
+    }
+    stretch = Math.max(0, stretch - dt * 1.7);
+    const pull = Math.sin(stretch * Math.PI * 3) * stretch;
+    net.scale.set(1 + Math.max(0, pull) * 0.16, 1 + pull * 0.2, 1 + Math.max(0, pull) * 0.16);
+    ballGroup.position.set(x, 0.163 + height, z);
+    ballGroup.rotation.x -= dt * (height || speed ? 5 : 0);
+    shadow.position.set(x, 0.005, z);
+    (shadow.material as T.Material).opacity = 0.76 / (1 + height * 4);
+    shadow.scale.setScalar(1 + height * 0.5);
+    if (air > 4.5 && !speed && !height) {
+      air = -1;
+      net.scale.setScalar(1);
+    }
+  });
   padel(root);
-  mma(root, ufc);
+  mma(root, ufc, life);
 }
 
-function media(root: Parent) {
+function media(root: Parent, life: Life) {
   const window = group(root, -2.14, 1.32, 0.91);
   window.rotation.y = Math.PI / 2;
-  panel(window, luminous("#fff", city()), 0, 0, 0, 1.52, 1.67);
+  panel(window, skyline(life), 0, 0, 0, 1.52, 1.67);
   for (const side of [-1, 1]) {
     box(window, navy, side * 0.786, 0, 0.025, 0.066, 1.756, 0.085);
     box(window, cream, 0, side * 0.849, 0.032, 1.63, 0.069, 0.105);
@@ -380,7 +425,7 @@ function media(root: Parent) {
     );
   }
   fabric.computeVertexNormals();
-  mesh(window, new T.MeshLambertMaterial({ color: "#963f38", side: T.DoubleSide }), fabric, 0, 0, 0);
+  mesh(window, new T.MeshStandardMaterial({ color: "#8e3a34", roughness: 0.95, side: T.DoubleSide }), fabric, 0, 0, 0);
   for (let i = 0; i <= 5; i++) {
     mesh(window, brass, new T.TorusGeometry(0.026, 0.004, 5, 16), -0.862 + i * 0.0706, rodY - 0.011, 0.182).rotation.y = Math.PI / 2;
   }
@@ -403,18 +448,54 @@ function media(root: Parent) {
   disk(vinyl, gold, 0.159, 0, -0.023, 0.052);
   disk(vinyl, cream, 0, 0.03, 0.017, 0.105);
   label(vinyl, 0, -0.106, 0.017, 0.249, 0.044, "STEREO   /   45", cream);
+  const cones: T.Group[] = [], reels: T.Group[] = [];
   const radio = group(shelf, 0.033, 1.0315, 0.058, "music");
   box(radio, "#323136", 0, 0, 0, 0.699, 0.286, 0.241, 0.022);
   for (const s of [-1, 1]) {
-    disk(radio, black, s * 0.221, -0.012, 0.123, 0.107);
-    disk(radio, "#585059", s * 0.221, -0.012, 0.132, 0.091);
-    disk(radio, black, s * 0.221, -0.012, 0.137, 0.076);
-    disk(radio, "#92817c", s * 0.221, -0.012, 0.141, 0.031);
+    disk(radio, solid("#8d8f98", 0.3, 0.9), s * 0.221, -0.012, 0.123, 0.107);
+    disk(radio, black, s * 0.221, -0.012, 0.129, 0.098);
+    const cone = group(radio, s * 0.221, -0.012, 0.137);
+    cone.userData.live = true;
+    disk(cone, "#585059", 0, 0, 0, 0.087);
+    disk(cone, "#24222a", 0, 0, 0.003, 0.074);
+    disk(cone, "#3a3741", 0, 0, 0.0045, 0.052);
+    disk(cone, solid("#b9a49a", 0.28, 0.6), 0, 0, 0.007, 0.03);
+    cones.push(cone);
   }
   box(radio, "#1a171b", 0, -0.031, 0.121, 0.206, 0.153, 0.012);
   box(radio, "#b3a896", 0, -0.031, 0.13, 0.15, 0.077, 0.01);
-  for (const s of [-1, 1]) disk(radio, black, s * 0.034, -0.03, 0.137, 0.021);
-  box(radio, luminous("#ed9841"), 0, 0.079, 0.127, 0.183, 0.039, 0.005);
+  for (const s of [-1, 1]) {
+    const reel = group(radio, s * 0.034, -0.03, 0.137);
+    reel.userData.live = true;
+    disk(reel, black, 0, 0, 0, 0.021);
+    for (let i = 0; i < 3; i++) box(reel, "#e9e0cd", 0, 0, 0.0052, 0.034, 0.004, 0.002).rotation.z = (i * Math.PI) / 3;
+    reels.push(reel);
+  }
+  const dial = luminous("#ed9841", null, 1.3);
+  box(radio, dial, 0, 0.079, 0.127, 0.183, 0.039, 0.005);
+  const song = texture(64, 64, (c) => {
+    c.fillStyle = "#fff";
+    c.font = "bold 58px Arial";
+    c.textAlign = "center";
+    c.fillText("♫", 32, 52);
+  });
+  const notes = [0, 1, 2].map((i) => {
+    const o = new T.Sprite(new T.SpriteMaterial({ map: song, color: ["#ffd27a", "#8ff1ff", "#ff9ad0"][i], transparent: true, depthWrite: false }));
+    radio.add(o);
+    return o;
+  });
+  life.ticks.push(({ t, dt, bass, playing }) => {
+    cones.forEach((o) => o.position.setZ(0.137 + bass * 0.012));
+    if (playing) reels.forEach((o) => (o.rotation.z -= dt * 2.6));
+    dial.color.set("#ed9841").multiplyScalar(playing ? 1.5 + bass * 1.6 : 1.1);
+    notes.forEach((o, i) => {
+      const age = (t * 0.34 + i / 3) % 1;
+      o.visible = playing;
+      o.position.set(-0.16 + i * 0.16 + Math.sin(t * 1.7 + i * 2) * 0.035, 0.2 + age * 0.36, 0.13);
+      o.scale.setScalar(0.085 * Math.min(1, age * 6));
+      o.material.opacity = Math.min(1, (1 - age) * 2.4);
+    });
+  });
   label(radio, 0, 0.078, 0.131, 0.151, 0.036, "FM 101.5");
   for (let i = 0; i < 6; i++) box(radio, i ? shadeColor : red, i * 0.034 - 0.092, 0.151, 0.034, 0.028, 0.024, 0.063);
   pipe(radio, black, 0.015, [
@@ -429,10 +510,44 @@ function media(root: Parent) {
 }
 const shadeColor = "#b29b7d";
 
-export function bedroom(root: Parent, uno: HTMLImageElement, ufc: HTMLImageElement) {
+// A cidade fica longe da janela: ela desliza atrás da moldura quando a cabeça se move.
+function skyline(life: Life) {
+  const t = { value: 0 };
+  life.ticks.push((now) => (t.value = now.t));
+  const { map, lights } = city();
+  return new T.ShaderMaterial({
+    uniforms: { map: { value: map }, lights: { value: lights }, t },
+    vertexShader: "varying vec3 w; void main(){ vec4 p=modelMatrix*vec4(position,1.); w=p.xyz; gl_Position=projectionMatrix*viewMatrix*p; }",
+    fragmentShader: `uniform sampler2D map, lights; uniform float t; varying vec3 w;
+float hash(vec2 p){ return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5453); }
+void main(){
+  vec3 v=w-cameraPosition;
+  vec3 far=cameraPosition+v*(1.+1.4/max(.2,abs(v.x)));
+  vec2 uv=clamp(vec2((1.748-far.z)/2.514,(far.y+.13)/2.762),.002,.998);
+  vec3 c=texture2D(map,uv).rgb;
+  float warm=texture2D(lights,uv).r;
+  vec2 cell=floor(uv*vec2(68.,43.));
+  float off=step(.82,hash(cell+floor(t*.07+hash(cell)*9.)));
+  c=mix(c,c*vec3(.2,.2,.32),warm*off);
+  c+=c*warm*(1.-off)*1.6;
+  float star=smoothstep(.75,1.,min(c.r,min(c.g,c.b)))*step(.55,uv.y);
+  c+=star*(.5+.5*sin(t*(1.+hash(cell)*2.)+hash(cell.yx)*30.))*.8;
+  vec2 plane=vec2(fract(t*.013+.2)*1.3-.15,.8+.03*sin(t*.05));
+  float d=length((uv-plane)*vec2(1.,1.1));
+  c+=vec3(1.,.9,.8)*smoothstep(.0032,.001,d)*1.6+vec3(3.,.25,.2)*smoothstep(.007,.0,d)*step(.88,fract(t*.8));
+  float shot=fract(t*.061+.45);
+  vec2 q=uv-vec2(.18+shot*7.,.95-shot*2.6);
+  float along=dot(q,normalize(vec2(7.,-2.6))), side=abs(dot(q,normalize(vec2(2.6,7.))));
+  c+=vec3(1.4,1.5,1.8)*smoothstep(.0022,.0,side)*smoothstep(-.12,0.,along)*step(along,0.)*step(shot,.12);
+  gl_FragColor=vec4(c*1.12,1.);
+}`,
+  });
+}
+
+export function bedroom(root: Parent, uno: HTMLImageElement, ufc: HTMLImageElement, life: Life) {
   walls(root);
   gallery(root);
-  flags(root, uno);
-  sports(root, ufc);
-  media(root);
+  flags(root, uno, life);
+  sports(root, ufc, life);
+  media(root, life);
 }

@@ -6,11 +6,11 @@ import {
   SiCplusplus, SiFigma, SiGit, SiGithub, SiJavascript, SiLinux, SiMongodb, SiNestjs, SiNextdotjs,
   SiNodedotjs, SiPostgresql, SiPrisma, SiQt, SiReact, SiSwift, SiTailwindcss, SiTypescript,
 } from "react-icons/si";
-import { communities, currentRole, experiences, featuredProject, navigation, profileTabs, projects, socialLinks } from "@/lib/portfolio";
+import { brandProject, communities, currentRole, experiences, featuredProject, navigation, profileTabs, projects, socialLinks } from "@/lib/portfolio";
 import { RoomButton } from "./room";
 import Guestbook from "./guestbook";
 import { Aquarium, PostIt } from "./toys";
-import { NowPlaying, NudgeButton, OnlineButton, ProfileTabs, SoundToggle, VisitCounter } from "./widgets";
+import { Film, NowPlaying, NudgeButton, OnlineButton, ProfileTabs, SoundToggle, VisitCounter } from "./widgets";
 
 type Icon = ComponentType<{ className?: string; "aria-hidden"?: boolean; color?: string }>;
 
@@ -102,7 +102,7 @@ export function ProfileHero() {
   return (
     <section id="perfil" className="hero-card" aria-labelledby="hero-title">
       <div className="hero-photo">
-        <Image src="/euu.jpg" alt="Foto de Higor Wilvert, de óculos e moletom azul-marinho" width={220} height={260} priority />
+        <Image src="/euu.webp" alt="Foto de Higor Wilvert, de óculos e moletom azul-marinho" width={220} height={260} priority />
         <span className="status-badge">
           <span className="dot" aria-hidden="true" /> disponível para conversar
         </span>
@@ -174,7 +174,7 @@ export function ProfileHero() {
 export function Sidebar() {
   const menu = [
     { label: "perfil", href: "#perfil", icon: Smile },
-    { label: "projetos", href: "#projetos", icon: FolderHeart, count: projects.length + 1 },
+    { label: "projetos", href: "#projetos", icon: FolderHeart, count: projects.length + 2 },
     { label: "trajetória", href: "#trajetoria", icon: Briefcase, count: experiences.length },
     { label: "amigos", href: "#amigos", icon: Users, count: friends.length },
     { label: "recados", href: "#recados", icon: MessageSquareText },
@@ -243,8 +243,9 @@ export function AboutPanel() {
 
 export function ProjectsPanel() {
   const p = featuredProject;
+  const blu = brandProject;
   return (
-    <Panel id="projetos" title="álbum de projetos" count={projects.length + 1}>
+    <Panel id="projetos" title="álbum de projetos" count={projects.length + 2}>
       <article className="featured">
         <div className="browser" aria-hidden="true">
           <div className="browser-bar">
@@ -275,6 +276,43 @@ export function ProjectsPanel() {
           <a href={p.website} target="_blank" rel="noopener noreferrer" className="btn btn-aqua">
             conhecer a Kiwi
           </a>
+        </div>
+      </article>
+      <article className="featured featured-flip" id={blu.id}>
+        <div className="blu-media">
+          <div className="browser">
+            <div className="browser-bar" aria-hidden="true">
+              <span className="browser-dots">
+                <i />
+                <i />
+                <i />
+              </span>
+              <span className="browser-url">{blu.tab}</span>
+            </div>
+            <Film src={blu.video} poster={blu.poster} label="O site da Blu sendo percorrido: a fachada ao pôr do sol, o apartamento por dentro e a cidade à noite" />
+          </div>
+          <div className="brand-card" role="img" aria-label="Logo blu e as cores da marca">
+            <Image src={blu.logo} alt="" width={126} height={64} />
+            {blu.palette.map((color) => (
+              <i key={color} style={{ background: color }} />
+            ))}
+          </div>
+        </div>
+        <div className="featured-copy">
+          <p className="kicker">
+            <span className="sticker sticker-green">novo</span> {blu.category}
+          </p>
+          <h3>{blu.title}</h3>
+          <p>{blu.description}</p>
+          <ul className="checks">
+            {blu.features.map((f) => (
+              <li key={f}>
+                <Check size={15} aria-hidden="true" />
+                {f}
+              </li>
+            ))}
+          </ul>
+          <Tags items={blu.technologies} />
         </div>
       </article>
       <ul className="album">
@@ -347,7 +385,7 @@ export function ScrapsPanel() {
   return (
     <Panel id="recados" title="recados">
       <div className="scrap pinned">
-        <Image src="/euu.jpg" alt="" width={56} height={56} className="scrap-avatar" />
+        <Image src="/euu.webp" alt="" width={56} height={56} className="scrap-avatar" />
         <div>
           <p className="scrap-author">
             <strong>Higor Wilvert</strong> <span>fixado no topo</span>

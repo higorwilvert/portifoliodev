@@ -1,220 +1,160 @@
 import * as T from "three";
-import { group, ball, cylinder, mesh, pipe, contact, Parent, Point, label, disk } from "./kit";
+import { group, ball, mesh, contact, solid, texture, label, disk, type Parent, type Point } from "./kit";
+import type { Models } from "./models";
 
-const white = "#fffbf2",
-  pearl = "#f4ede3",
-  ink = "#231b23";
+// Os mesmos números de scripts/cadu.mjs: altura da coleira e centro da cabeça.
+const NECK: Point = [0, 0.605, -0.01], SKULL: Point = [0, 0.8, 0.04];
 
-// Cada seção define a posição, a largura, a profundidade e o deslocamento do centro.
-// Interpolar os perfis mantém a testa e o focinho contínuos, mesmo vistos de lado.
-function sculpt(parent: Parent, color: string, rows: [number, number, number, number][], forward = false, steps = 24) {
-  const path = new T.CatmullRomCurve3(
-    rows.map(([u, w, , c]) => new T.Vector3(u, w, c)),
-    false,
-    "catmullrom",
-  );
-  const depth = new T.CatmullRomCurve3(
-    rows.map(([u, , d]) => new T.Vector3(u, d, 0)),
-    false,
-    "catmullrom",
-  );
-  const vertices: number[] = [],
-    indices: number[] = [];
-  const count = (rows.length - 1) * 3;
-  for (let i = 0; i <= count; i++) {
-    const { x: u, y: w, z: c } = path.getPoint(i / count),
-      d = depth.getPoint(i / count).y;
-    for (let j = 0; j < steps; j++) {
-      const a = (j * 2 * Math.PI) / steps,
-        x = w * Math.sin(a),
-        r = d * Math.cos(a);
-      if (forward) vertices.push(x, c - r, u);
-      else vertices.push(x, u, c + r);
-      if (i === count) continue;
-      const k = i * steps + j,
-        l = i * steps + ((j + 1) % steps);
-      indices.push(k, l, k + steps, l, l + steps, k + steps);
-    }
-  }
-  const geo = new T.BufferGeometry();
-  geo.setAttribute("position", new T.Float32BufferAttribute(vertices, 3));
-  geo.setIndex(indices);
-  geo.computeVertexNormals();
-  return mesh(parent, color, geo, 0, 0, 0);
+function bed(dog: Parent) {
+  contact(dog, 0, 0.003, 0, 1.28, 1.2);
+  const rim = mesh(dog, solid("#2f5a66", 0.95), new T.TorusGeometry(0.385, 0.082, 14, 48), 0, 0.083, 0);
+  rim.rotation.x = Math.PI / 2;
+  rim.scale.set(1, 0.95, 1);
+  ball(dog, solid("#e8d3b4", 0.98), 0, 0.07, 0, 0.365, 0.08, 0.345, 32);
+  const seam = mesh(dog, solid("#e6c48e", 0.8), new T.TorusGeometry(0.385, 0.006, 5, 48), 0, 0.166, 0);
+  seam.rotation.x = Math.PI / 2;
+  seam.scale.y = 0.95;
+  contact(dog, 0, 0.15, 0.02, 0.8, 0.72, 0.6);
 }
 
-function face(head: Parent) {
-  sculpt(
-    head,
-    white,
-    [
-      [-0.147, 0, 0, 0.012],
-      [-0.119, 0.105, 0.122, 0.003],
-      [-0.032, 0.169, 0.173, 0],
-      [0.06, 0.169, 0.174, 0.004],
-      [0.132, 0.147, 0.138, 0.01],
-      [0.193, 0.129, 0.107, 0.006],
-      [0.255, 0.114, 0.083, -0.012],
-      [0.303, 0.092, 0.062, -0.025],
-      [0.324, 0.051, 0.041, -0.028],
-      [0.332, 0, 0, -0.026],
-    ],
-    true,
-    44,
-  );
-  const gloss = new T.MeshPhongMaterial({ color: "#201a20", specular: "#4a4148", shininess: 19 });
-  for (const s of [-1, 1]) {
-    const ear = group(head, 0.107 * s, 0.102, -0.022);
-    ear.rotation.z = -s * 0.27;
-    ear.rotation.x = -0.07;
-    sculpt(ear, pearl, [
-      [-0.044, 0, 0, 0],
-      [0.02, 0.071, 0.047, 0],
-      [0.089, 0.064, 0.035, 0.006],
-      [0.163, 0.035, 0.021, 0.014],
-      [0.219, 0.009, 0.009, 0.021],
-      [0.224, 0, 0, 0.021],
-    ]);
-    sculpt(ear, "#efaaa3", [
-      [0.023, 0, 0, 0.045],
-      [0.052, 0.042, 0.012, 0.043],
-      [0.095, 0.047, 0.012, 0.038],
-      [0.161, 0.025, 0.008, 0.033],
-      [0.202, 0, 0, 0.031],
-    ]);
-    pipe(ear, "#ca807d", 0.004, [
-      [0.034 * s, 0.061, 0.051],
-      [0.027 * s, 0.11, 0.045],
-      [0.006 * s, 0.158, 0.041],
-    ]);
-    const eye = group(head, s * 0.102, 0.042, 0.216);
-    eye.rotation.y = s * 0.64;
-    eye.rotation.z = s * 0.24;
-    ball(eye, "#c59588", 0, 0, 0, 0.034, 0.024, 0.011);
-    ball(eye, gloss, 0, 0, 0.006, 0.031, 0.023, 0.014);
-    ball(eye, "#0e0e17", -s * 0.006, 0.001, 0.016, 0.018, 0.017, 0.008);
-    ball(eye, "#ffffff", -s * 0.011, 0.009, 0.023, 0.005);
-    ball(eye, "#ecdbc3", s * 0.007, -0.006, 0.023, 0.0023);
-    for (let j = 0; j < 3; j++) ball(head, "#be9f91", s * (0.064 + 0.01 * j), -0.052 + 0.006 * (j % 2), 0.312 - 0.011 * j, 0.0025);
-  }
-  // A curva escura nos cantos acompanha o sorriso da foto.
-  sculpt(
-    head,
-    pearl,
-    [
-      [0.085, 0, 0, -0.085],
-      [0.15, 0.102, 0.052, -0.105],
-      [0.222, 0.08, 0.04, -0.134],
-      [0.265, 0, 0, -0.142],
-    ],
-    true,
-  );
-  sculpt(
-    head,
-    "#42212b",
-    [
-      [0.102, 0, 0, -0.055],
-      [0.166, 0.105, 0.029, -0.078],
-      [0.227, 0.098, 0.053, -0.095],
-      [0.265, 0.073, 0.05, -0.113],
-      [0.29, 0, 0, -0.118],
-    ],
-    true,
-  );
-  for (const s of [-1, 1]) {
-    const smile: Point[] = [
-      [0.128 * s, -0.058, 0.151],
-      [0.116 * s, -0.071, 0.184],
-      [0.099 * s, -0.085, 0.222],
-      [0.067 * s, -0.098, 0.269],
-      [0, -0.102, 0.281],
-    ];
-    pipe(head, "#452533", 0.006, smile);
-  }
-  sculpt(
-    head,
-    "#fa8392",
-    [
-      [0.221, 0, 0, -0.122],
-      [0.265, 0.051, 0.02, -0.131],
-      [0.315, 0.058, 0.02, -0.146],
-      [0.347, 0.049, 0.019, -0.169],
-      [0.363, 0, 0, -0.176],
-    ],
-    true,
-  );
-  pipe(head, "#c65368", 0.002, [
-    [0, -0.113, 0.273],
-    [0, -0.128, 0.315],
-    [0, -0.15, 0.345],
-  ]);
-  const nose = ball(head, gloss, 0, -0.023, 0.324, 0.061, 0.042, 0.034, 32);
-  const v = nose.geometry.attributes.position;
-  for (let i = 0; i < v.count; i++) v.setX(i, v.getX(i) * (1 + 0.28 * v.getY(i)));
-  nose.geometry.computeVertexNormals();
-  for (const s of [-1, 1]) ball(head, "#070710", 0.028 * s, -0.023, 0.353, 0.012, 0.009, 0.007).rotation.z = s * 0.4;
-  pipe(head, "#4b3939", 0.002, [
-    [0, -0.05, 0.343],
-    [0, -0.067, 0.32],
-    [0, -0.084, 0.303],
-  ]);
+// Pelo da cabeça. A pele preta do nariz e o beiço são desenhados aqui, nas medidas de scripts/cadu.mjs.
+function fur(color: T.Color) {
+  const m = new T.MeshStandardMaterial({ color, vertexColors: true, roughness: 0.78 });
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 spot;").replace("#include <begin_vertex>", `#include <begin_vertex>
+spot = position - vec3(0., ${(SKULL[1] - NECK[1]).toFixed(4)}, ${(SKULL[2] - NECK[2]).toFixed(4)});`);
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 spot;").replace("#include <color_fragment>", `diffuseColor.rgb *= vColor.rgb;
+float blur = length(fwidth(spot)) * .7 + .0006;
+float nose = (length(vec2(spot.x/.0525, (spot.y+.004)/.0455)) - 1. + .035*sin(spot.x*95.+.9) + .02*sin(spot.x*230.)) * .05;
+nose = max(nose, .17 - spot.z);
+vec3 black = vec3(.013,.01,.012);
+// Por dentro da boca: abaixo do beiço de cima e acima da borda do queixo.
+float jaw = (spot.y+.12)*.8309 + (spot.z-.115)*.5564;
+float lips = max(max(spot.y+.1, .0215-jaw), .118-spot.z);
+// Do canto sai um risco que sobe pela bochecha: o sorriso.
+float back = clamp((.136-spot.z)/.052, 0., 1.);
+float crease = max(abs(spot.y+.103-.034*back*back) - .0046*(1.-.8*back*back), max(spot.z-.14, .084-spot.z));
+vec3 inside = mix(black, vec3(.24,.04,.05), smoothstep(.003, .011, -lips));
+diffuseColor.rgb = mix(inside, diffuseColor.rgb, smoothstep(-blur, blur, min(lips, crease)));
+diffuseColor.rgb = mix(black, diffuseColor.rgb, smoothstep(-blur, blur, nose));`);
+  };
+  return m;
 }
 
-export function cadu(root: Parent) {
+// Olho pintado: castanho bem escuro, mais claro embaixo, com um brilho.
+function eyeball() {
+  const map = texture(128, 128, (c) => {
+    c.fillStyle = "#1c0f0d";
+    c.fillRect(0, 0, 128, 128);
+    const iris = c.createRadialGradient(64, 88, 6, 64, 70, 46);
+    iris.addColorStop(0, "#8a4a26");
+    iris.addColorStop(0.55, "#4a2415");
+    iris.addColorStop(1, "#1c0f0d");
+    c.fillStyle = iris;
+    c.fillRect(0, 0, 128, 128);
+    c.fillStyle = "#0b0607";
+    c.beginPath();
+    c.arc(64, 62, 25, 0, 7);
+    c.fill();
+    c.fillStyle = "#fff";
+    c.beginPath();
+    c.ellipse(76, 44, 10, 10, 0, 0, 7);
+    c.fill();
+    c.beginPath();
+    c.arc(50, 80, 4, 0, 7);
+    c.fill();
+  });
+  const shape = new T.SphereGeometry(1, 24, 16), { position, uv } = shape.attributes;
+  for (let i = 0; i < position.count; i++) uv.setXY(i, position.getX(i) * 0.5 + 0.5, position.getY(i) * 0.5 + 0.5);
+  return { shape, look: new T.MeshStandardMaterial({ map, roughness: 0.16, emissive: "#ffffff", emissiveMap: map, emissiveIntensity: 0.35 }) };
+}
+
+export function cadu(root: Parent, models: Models) {
   const dog = group(root, 1.773, 0, 0.488, "dog");
   dog.rotation.y = -0.99;
-  contact(dog, 0, 0.004, 0, 1.18, 1.07);
-  ball(dog, "#234451", 0, 0.069, 0, 0.415, 0.067, 0.376, 40);
-  ball(dog, "#47757c", 0, 0.095, 0, 0.403, 0.05, 0.363, 40);
-  const seam = mesh(dog, "#bc9863", new T.TorusGeometry(0.391, 0.005, 6, 64), 0, 0.105, 0);
-  seam.rotation.x = Math.PI / 2;
-  seam.scale.y = 0.893;
-  contact(dog, 0, 0.145, 0, 0.72, 0.65);
-  sculpt(
-    dog,
-    white,
-    [
-      [0.126, 0, 0, -0.06],
-      [0.176, 0.183, 0.18, -0.06],
-      [0.28, 0.201, 0.215, -0.056],
-      [0.422, 0.205, 0.197, 0.003],
-      [0.517, 0.173, 0.149, 0.032],
-      [0.595, 0.137, 0.122, 0.061],
-      [0.688, 0.129, 0.134, 0.074],
-      [0.735, 0, 0, 0.08],
-    ],
-    false,
-    32,
-  );
-  pipe(dog, pearl, 0.024, [
-    [0.124, 0.25, -0.151],
-    [0.292, 0.169, -0.132],
-    [0.33, 0.143, -0.03],
-    [0.32, 0.149, 0.085],
-  ]);
+  bed(dog);
+  const coat = solid("#ffffff", 0.78);
+  coat.color.setRGB(1.16, 1.19, 1.25); // segura o branco do pelo debaixo da luz quente
+  mesh(dog, coat, models.body, 0, 0, 0);
+  const gold = solid("#eeb44f", 0.42, 0.25);
+  const tag = group(dog, 0, 0.5, 0.17);
+  tag.rotation.x = -0.12;
+  mesh(tag, gold, new T.TorusGeometry(0.009, 0.0024, 6, 18), 0, 0.036, -0.002);
+  disk(tag, gold, 0, 0, 0, 0.034, 0.006);
+  label(tag, 0, -0.002, 0.0042, 0.05, 0.018, "CADU", "#5a3717");
+
+  // A cabeça gira no centro da coleira, que esconde a emenda.
+  const head = group(dog, ...NECK);
+  head.userData.live = true;
+  mesh(head, fur(coat.color), models.head, 0, 0, 0);
+  mesh(head, solid("#ffffff", 0.5), models.tongue, 0, 0, 0);
+  const face = group(head, 0, SKULL[1] - NECK[1], SKULL[2] - NECK[2]);
+  mesh(face, solid("#ffffff", 0.55), models.nose, 0, -0.012, 0.285);
+
+  const rim = solid("#4a2f2e", 0.7), { shape, look } = eyeball();
+  const eyes: T.Object3D[] = [], ears: T.Object3D[] = [];
   for (const s of [-1, 1]) {
-    ball(dog, pearl, s * 0.18, 0.276, -0.046, 0.091, 0.14, 0.146).rotation.x = 0.51;
-    ball(dog, pearl, s * 0.209, 0.185, 0.079, 0.064, 0.05, 0.117).rotation.y = s * 0.25;
-    const leg = group(dog, s * 0.113, 0, 0);
-    sculpt(leg, white, [
-      [0.158, 0, 0, 0.209],
-      [0.175, 0.067, 0.088, 0.218],
-      [0.204, 0.061, 0.075, 0.212],
-      [0.24, 0.047, 0.047, 0.177],
-      [0.319, 0.052, 0.052, 0.16],
-      [0.417, 0.074, 0.085, 0.099],
-      [0.48, 0.064, 0.082, 0.074],
-      [0.52, 0, 0, 0.048],
-    ]);
-    for (let j = -1; j <= 1; j++) ball(leg, pearl, j * 0.033, 0.172, 0.264 - Math.abs(j) * 0.012, 0.031, 0.031, 0.048, 12);
+    const eye = group(face, s * 0.0755, 0.07, 0.146);
+    eye.rotation.set(-0.3, s * 0.5, 0, "YXZ");
+    eye.userData.live = true;
+    ball(eye, rim, 0, 0, -0.004, 0.0255, 0.0235, 0.0125, 20);
+    mesh(eye, look, shape, 0, 0, 0).scale.set(0.0218, 0.02, 0.0145);
+    eyes.push(eye);
+
+    const ear = group(face, s * 0.084, 0.108, -0.02);
+    ear.userData.live = true;
+    mesh(ear, coat, models.ear, 0, 0, 0);
+    ears.push(ear);
   }
-  cylinder(dog, "#a93228", 0, 0.585, 0.062, 0.146, 0.054, 0.154, 36);
-  for (const y of [0.563, 0.607]) cylinder(dog, "#df7650", 0, y, 0.062, y > 0.58 ? 0.148 : 0.155, 0.004, undefined, 36);
-  disk(dog, "#c0853a", 0, 0.54, 0.221, 0.038, 0.014);
-  disk(dog, "#f6be5b", 0, 0.54, 0.23, 0.033, 0.005);
-  label(dog, 0, 0.537, 0.234, 0.052, 0.018, "CADU", "#634025");
-  const head = group(dog, 0, 0.755, 0.089, "head");
-  head.rotation.x = -0.297;
-  face(head);
-  return head;
+  const tail = group(dog, 0.06, 0.2, -0.2);
+  tail.userData.live = true;
+  mesh(tail, coat, models.tail, 0, 0, 0);
+
+  let joy = 0, wanted = 0, held = 0, wag = 0, blink = 0, nextBlink = 2;
+  const aim = new T.Vector2(), gaze = new T.Vector2(), local = new T.Vector3(), center = new T.Vector3(...SKULL);
+  const ease = (rate: number, dt: number) => 1 - Math.exp(-dt * rate);
+  function pose() {
+    const glad = joy * joy * (3 - 2 * joy);
+    head.rotation.set(gaze.y - 0.15 - glad * 0.06, gaze.x, 0.05 + glad * 0.2, "YXZ");
+    const shut = Math.sin(Math.min(1, blink) * Math.PI);
+    eyes.forEach((eye) => (eye.scale.y = 1 - shut * 0.9));
+    ears.forEach((ear, i) => {
+      const s = i ? 1 : -1;
+      ear.rotation.set(-0.06, s * 0.3, -s * (0.2 - glad * 0.1), "ZYX");
+    });
+    tail.rotation.set(-0.1, -1.1 + Math.sin(wag) * (0.12 + glad * 0.4), 0);
+  }
+  pose();
+  return {
+    // Acompanha o visitante com a cabeça, dentro do que um pescoço alcança.
+    look(point: T.Vector3) {
+      dog.worldToLocal(local.copy(point)).sub(center);
+      aim.set(
+        T.MathUtils.clamp(Math.atan2(local.x, local.z), -0.32, 0.32),
+        T.MathUtils.clamp(-Math.atan2(local.y, Math.hypot(local.x, local.z)) * 0.6, -0.1, 0.08),
+      );
+    },
+    // Carinho: inclina a cabeça, levanta as orelhas e abana o rabo. Depois volta sozinho.
+    pet() {
+      wanted = 1;
+      held = 2.2;
+    },
+    calm() {
+      wanted = 0;
+    },
+    update(t: number, dt: number, still: boolean) {
+      gaze.lerp(aim, still ? 1 : ease(3, dt));
+      held -= dt;
+      if (held < 0) wanted = 0;
+      joy = still ? 0 : joy + (wanted - joy) * ease(wanted ? 5 : 2.4, dt);
+      if (still) return pose();
+      wag += dt * (3 + joy * 14);
+      if (t > nextBlink) {
+        blink = 1;
+        nextBlink = t + 2.4 + Math.random() * 3.5;
+      }
+      blink = Math.max(0, blink - dt * 5);
+      pose();
+    },
+  };
 }

@@ -1,5 +1,5 @@
 import * as T from "three";
-import { box, group, mesh, disk, cylinder, panel, pipe, paper, texture, label, softSpot, Parent, Pen } from "./kit";
+import { box, group, mesh, disk, cylinder, panel, pipe, paper, texture, label, softSpot, type Life, type Parent, type Pen } from "./kit";
 import { grain, rand } from "./prints";
 
 const black = "#15151c",
@@ -78,7 +78,7 @@ export function padel(root: Parent) {
     c.fillText("AT10   /   GENIUS", 300, 525);
     grain(c, 16);
   });
-  mesh(r, new T.MeshPhongMaterial({ map: face, specular: "#303038", shininess: 35 }), skin, 0, 0, 0.0266);
+  mesh(r, paper(face, 0.34), skin, 0, 0, 0.0266);
   const edge = shape.getPoints(18).map((p) => new T.Vector3(p.x, p.y, 0.023));
   mesh(r, "#c98456", new T.TubeGeometry(new T.CatmullRomCurve3(edge, true), 72, 0.003, 5, true), 0, 0, 0);
   cylinder(r, black, 0, -0.155, 0, 0.035, 0.045, 0.026, 8);
@@ -109,10 +109,21 @@ function logo(c: Pen, img: HTMLImageElement, x: number, y: number, w: number, wh
   }
   c.restore();
 }
-export function mma(root: Parent, img: HTMLImageElement) {
+export function mma(root: Parent, img: HTMLImageElement, life: Life) {
   const gloves = group(root, 1.786, 1.55, -0.53, "ufc");
   gloves.rotation.y = -0.19;
-  const leather = new T.MeshPhongMaterial({ color: "#27262b", shininess: 21, specular: "#524a43" });
+  // As luvas balançam penduradas no prego.
+  let push = 0, phase = 0;
+  life.pokes.ufc = () => ((push = 0.3), (phase = 0));
+  life.ticks.push(({ dt }) => {
+    if (push < 0.002) return;
+    phase += dt * 5.4;
+    push *= Math.exp(-dt * 0.75);
+    const a = Math.sin(phase) * push;
+    gloves.rotation.z = a;
+    gloves.position.set(1.786 + Math.sin(a) * 0.344, 1.894 - Math.cos(a) * 0.344, -0.53);
+  });
+  const leather = new T.MeshStandardMaterial({ color: "#1d1c21", roughness: 0.46 });
   const brand = paper(
     texture(480, 166, (c) => {
       logo(c, img, 18, 6, 444, true);
